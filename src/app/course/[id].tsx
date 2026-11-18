@@ -24,6 +24,7 @@ import { type CourseStep } from '@/content/types';
 import { Spacing } from '@/constants/theme';
 import { bestStars, starsForSlips } from '@/course/path';
 import { useProgressStore } from '@/progress/store';
+import { useStreakCelebration } from '@/hooks/use-streak-celebration';
 
 const PRAISE = { 3: 'Perfect!', 2: 'Well done!', 1: 'Lesson complete' } as const;
 
@@ -71,6 +72,7 @@ export default function CourseLessonScreen() {
   useEffect(() => leaveCourse, [leaveCourse]);
   const [solved, setSolved] = useState<{ step: number; slips: number; note?: string } | null>(null);
   const run = current?.lessonId === id ? current : null;
+  useStreakCelebration(!!entry && !!run && run.step >= entry.lesson.steps.length);
 
   if (!entry || !run)
     return (

@@ -41,6 +41,9 @@ const textOnBackgroundPairs = [
   ['success', 'successSurface'],
   ['danger', 'surface'],
   ['danger', 'dangerSurface'],
+  // Rating changes on the feedback card after a puzzle solved with help.
+  ['success', 'accentSurface'],
+  ['danger', 'accentSurface'],
   ['streak', 'background'],
   ['streak', 'surface'],
   ['boardLabelLight', 'boardLight'],

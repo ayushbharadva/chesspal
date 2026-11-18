@@ -106,21 +106,23 @@ export function Shake({
   );
 }
 
-/** Counts a number up from zero, such as a round's score on Results. */
+/** Counts a number up from zero, or from `from`, such as a round's score on Results. */
 export function CountUp({
   value,
+  from = 0,
   children,
 }: {
   value: number;
+  from?: number;
   children: (shown: number) => ReactNode;
 }) {
   const motion = useMotionEnabled();
-  const [shown, setShown] = useState(0);
+  const [shown, setShown] = useState(from);
   useEffect(() => {
     if (!motion) return;
     const progress = new Animated.Value(0);
     const listener = progress.addListener(({ value: share }) =>
-      setShown(Math.round(share * value)),
+      setShown(Math.round(from + share * (value - from))),
     );
     const animation = Animated.timing(progress, {
       toValue: 1,
@@ -134,7 +136,7 @@ export function CountUp({
       animation.stop();
       progress.removeListener(listener);
     };
-  }, [motion, value]);
+  }, [motion, value, from]);
   return children(motion ? shown : value);
 }
 

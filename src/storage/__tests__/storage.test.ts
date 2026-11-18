@@ -232,3 +232,29 @@ it('rejects malformed levels, skill progress, vision scores and skill sessions',
     }),
   ).toBe(false);
 });
+it('starts saves from before ratings at the middle of their level and checks saved ratings', () => {
+  const { rating: _rating, ...older } = { ...emptyProgress(), level: 3 as const };
+  expect(decodeProgress(JSON.stringify({ state: older, version: 1 })).state.rating).toEqual({
+    value: 1150,
+    best: 1150,
+    rated: 0,
+  });
+  const { rating: _none, ...unwelcomed } = emptyProgress();
+  expect(decodeProgress(JSON.stringify({ state: unwelcomed, version: 1 })).state.rating).toBeNull();
+  const rating = { value: 912, best: 940, rated: 31 };
+  expect(validProgress({ ...emptyProgress(), level: 2, rating })).toBe(true);
+  expect(validProgress({ ...emptyProgress(), rating: { ...rating, value: -5 } })).toBe(false);
+  const attempt = {
+    id: 'a',
+    puzzleId: 'p',
+    independent: false,
+    dateKey: '2026-11-18',
+    completedAt: '2026-11-18T10:00:00.000Z',
+  };
+  expect(validProgress({ ...emptyProgress(), attempts: [{ ...attempt, ratingChange: -12 }] })).toBe(
+    true,
+  );
+  expect(validProgress({ ...emptyProgress(), attempts: [{ ...attempt, ratingChange: 1.5 }] })).toBe(
+    false,
+  );
+});

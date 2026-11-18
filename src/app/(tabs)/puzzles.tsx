@@ -28,6 +28,7 @@ import { ROUND_SIZE } from '@/workout/session';
 export default function PuzzlesScreen() {
   const today = useLocalDate();
   const level = useProgressStore((state) => state.level) ?? 1;
+  const rating = useProgressStore((state) => state.rating);
   const progress = useProgressStore((state) => state.skillProgress[level]);
   const attempts = useProgressStore((state) => state.attempts);
   const session = useProgressStore((state) => state.currentSession);
@@ -61,7 +62,9 @@ export default function PuzzlesScreen() {
           Puzzles
         </ThemedText>
         <View style={styles.level}>
-          <ThemedText themeColor="textSecondary">Level: {levelName(level)}</ThemedText>
+          <ThemedText themeColor="textSecondary">
+            {rating ? `Rating ${rating.value} · ${levelName(level)}` : `Level: ${levelName(level)}`}
+          </ThemedText>
           <TextLink label="Change" onPress={() => router.push('/level')} />
         </View>
       </View>

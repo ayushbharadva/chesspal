@@ -23,6 +23,7 @@ import { emptyProgress } from '@/progress/types';
 import { flushProgressWrites, PROGRESS_KEY } from '@/storage/storage';
 import { dateKey } from '@/utils/date-key';
 import { wrongMoveMessage } from '@/workout/refutation';
+import { startingRating } from '@/workout/rating';
 import { reviewQueue, reviewSchedule } from '@/workout/review';
 import { makeSession } from '@/workout/session';
 
@@ -51,6 +52,9 @@ beforeEach(async () => {
   useProgressStore.setState({
     ...emptyProgress(),
     level: 1,
+    rating: startingRating(1),
+    // Most tests are about other screens; the streak screen has its own test.
+    streakShownOn: dateKey(),
     hydrated: true,
     storageIssue: false,
   });
@@ -189,7 +193,12 @@ it('opens an independently solved due puzzle from Home and persists its next rev
     PROGRESS_KEY,
     JSON.stringify({
       version: 1,
-      state: { ...emptyProgress(), level: 1, attempts: [previousAttempt] },
+      state: {
+        ...emptyProgress(),
+        level: 1,
+        attempts: [previousAttempt],
+        streakShownOn: dateKey(now),
+      },
     }),
   );
   await useProgressStore.persist.rehydrate();
@@ -987,4 +996,119 @@ it('solves the bundled puzzles inside a Learn lesson', async () => {
   }
   await fireEvent.press(screen.getByRole('button', { name: 'Finish' }));
   expect(screen.getByText('Perfect!')).toBeOnTheScreen();
+});
+
+describe('puzzle rating', () => {
+  async function solveCurrent(wrongFirst = false) {
+    const session = useProgressStore.getState().currentSession!;
+    const puzzle = puzzleById[session.puzzleIds[session.index]];
+    if (wrongFirst)
+      await act(() =>
+        useProgressStore.setState({ currentSession: { ...session, mistakes: 1, usedHelp: true } }),
+      );
+    for (let ply = 0; ply < puzzle.moves.length; ply += 2) await move(puzzle.moves[ply]);
+    return puzzle;
+  }
+
+  it('moves after each first try, shows the change and sums it on Results', async () => {
+    await renderApp();
+    await fireEvent.press(screen.getByRole('button', { name: 'Start puzzles' }));
+    await solveCurrent();
+    const gained = useProgressStore.getState().attempts[0].ratingChange!;
+    expect(gained).toBeGreaterThan(0);
+    expect(screen.getByLabelText(`Rating +${gained}`)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Next puzzle' }));
+    await solveCurrent(true);
+    const lost = useProgressStore.getState().attempts[1].ratingChange!;
+    expect(lost).toBeLessThan(0);
+    expect(screen.getByLabelText(`Rating −${-lost}`)).toBeOnTheScreen();
+    expect(useProgressStore.getState().rating).toMatchObject({
+      value: 550 + gained + lost,
+      best: 550 + gained,
+      rated: 2,
+    });
+  });
+
+  it('leaves the rating alone on a puzzle seen before', async () => {
+    const puzzle = Object.values(puzzleById)[0];
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    useProgressStore.setState({
+      attempts: [
+        {
+          id: 'seen',
+          puzzleId: puzzle.id,
+          independent: false,
+          dateKey: dateKey(yesterday),
+          completedAt: yesterday.toISOString(),
+        },
+      ],
+    });
+    await renderApp();
+    await fireEvent.press(screen.getByRole('button', { name: 'Review 1 puzzle' }));
+    await solveCurrent();
+    expect(useProgressStore.getState().attempts.at(-1)?.ratingChange).toBeUndefined();
+    expect(useProgressStore.getState().rating).toEqual(startingRating(1));
+    expect(screen.queryByLabelText(/^Rating /)).not.toBeOnTheScreen();
+  });
+
+  it('raises the level when the rating crosses into the next band', async () => {
+    useProgressStore.setState({ rating: { value: 695, best: 695, rated: 0 } });
+    await renderApp();
+    await fireEvent.press(screen.getByRole('button', { name: 'Start puzzles' }));
+    const session = useProgressStore.getState().currentSession!;
+    await act(() =>
+      useProgressStore.setState({
+        currentSession: { ...session, puzzleIds: [session.puzzleIds[0]] },
+      }),
+    );
+    await solveCurrent();
+    expect(useProgressStore.getState().level).toBe(2);
+    await fireEvent.press(screen.getByRole('button', { name: 'See results' }));
+    expect(screen.getByText('Puzzle rating')).toBeOnTheScreen();
+    expect(screen.getByText('You moved up to Easy.')).toBeOnTheScreen();
+  });
+
+  it('starts the rating again when the player picks a different level', async () => {
+    useProgressStore.getState().setLevel(4);
+    expect(useProgressStore.getState().rating).toEqual({ value: 1450, best: 1450, rated: 0 });
+    useProgressStore.setState({ rating: { value: 1500, best: 1520, rated: 40 } });
+    useProgressStore.getState().setLevel(4);
+    expect(useProgressStore.getState().rating).toEqual({ value: 1500, best: 1520, rated: 40 });
+    useProgressStore.getState().setLevel(1);
+    expect(useProgressStore.getState().rating).toEqual({ value: 550, best: 1520, rated: 0 });
+  });
+});
+
+it('celebrates the streak once a day after the first finished round', async () => {
+  useProgressStore.setState({ streakShownOn: null });
+  const app = await renderApp();
+  expect(screen.getByLabelText('Practice streak: 0 days')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Start puzzles' }));
+  for (let index = 0; index < 5; index += 1) {
+    const session = useProgressStore.getState().currentSession!;
+    const puzzle = puzzleById[session.puzzleIds[index]];
+    for (let ply = 0; ply < puzzle.moves.length; ply += 2) await move(puzzle.moves[ply]);
+    await fireEvent.press(
+      screen.getByRole('button', { name: index === 4 ? 'See results' : 'Next puzzle' }),
+    );
+  }
+  expect(app.getPathname()).toBe('/streak');
+  expect(screen.getByLabelText('1 day streak')).toBeOnTheScreen();
+  expect(
+    screen.getByText('You started a streak. Play tomorrow to keep it going.'),
+  ).toBeOnTheScreen();
+  expect(useProgressStore.getState().streakShownOn).toBe(dateKey());
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+  expect(app.getPathname()).toBe('/result');
+  await fireEvent.press(screen.getByRole('button', { name: 'More puzzles' }));
+  for (let index = 0; index < 5; index += 1) {
+    const session = useProgressStore.getState().currentSession!;
+    const puzzle = puzzleById[session.puzzleIds[index]];
+    for (let ply = 0; ply < puzzle.moves.length; ply += 2) await move(puzzle.moves[ply]);
+    await fireEvent.press(
+      screen.getByRole('button', { name: index === 4 ? 'See results' : 'Next puzzle' }),
+    );
+  }
+  expect(app.getPathname()).toBe('/result');
 });

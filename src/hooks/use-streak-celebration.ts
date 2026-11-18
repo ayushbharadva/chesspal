@@ -1,0 +1,23 @@
+import { router } from 'expo-router';
+import { useEffect } from 'react';
+
+import { useLocalDate } from '@/hooks/use-local-date';
+import { practiceDates } from '@/progress/activity';
+import { useProgressStore } from '@/progress/store';
+
+/** Opens the streak screen once a day, the first time finished practice counts toward the streak. */
+export function useStreakCelebration(finished: boolean) {
+  const today = useLocalDate();
+  useEffect(() => {
+    if (!finished) return;
+    const state = useProgressStore.getState();
+    const dates = practiceDates(
+      state.completions,
+      state.lessonProgress.attempts,
+      state.courseProgress.results,
+    );
+    if (state.streakShownOn === today || !dates.includes(today)) return;
+    state.markStreakShown(today);
+    router.push('/streak');
+  }, [finished, today]);
+}

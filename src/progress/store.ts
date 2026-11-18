@@ -19,6 +19,7 @@ import {
 } from '@/learning/lesson';
 import {
   emptyProgress,
+  type Attempt,
   type GuideProgress,
   type PracticeMode,
   type SavedProgress,
@@ -29,6 +30,7 @@ import { RUNG_SIZE, rungCleared, type Rung } from '@/skills/ladder';
 import { progressStorage, PROGRESS_KEY, reportStorageIssues } from '@/storage/storage';
 import { dateKey } from '@/utils/date-key';
 import { recordScore } from '@/vision/coordinates';
+import { applyRating, isFirstTry, levelForRating, startingRating } from '@/workout/rating';
 import {
   applyAnswer,
   attemptFor,
@@ -41,11 +43,26 @@ import {
   undoWrongMove,
 } from '@/workout/session';
 
+/** Adds a finished puzzle to the log. A first try also moves the rating, and the level follows it. */
+function recordAttempt(state: SavedProgress, result: Attempt) {
+  const { rating, level } = state;
+  if (!rating || !isFirstTry(state.attempts, result.puzzleId))
+    return { attempt: result, attempts: [...state.attempts, result], rating, level };
+  const next = applyRating(rating, puzzleById[result.puzzleId].rating, result.independent);
+  const attempt = { ...result, ratingChange: next.value - rating.value };
+  return {
+    attempt,
+    attempts: [...state.attempts, attempt],
+    rating: next,
+    level: levelForRating(next.value),
+  };
+}
+
 interface ProgressStore extends SavedProgress {
   hydrated: boolean;
   storageIssue: boolean;
   startPractice: (mode?: PracticeMode) => boolean;
-  /** Saves the level and moves a practice round's unstarted puzzles to it. */
+  /** Saves the level, starts the rating there and moves a practice round's unstarted puzzles to it. */
   setLevel: (level: PuzzleLevel) => void;
   /** Starts a ladder run; false while another practice round is unfinished. */
   startSkill: (theme: SkillTheme, rung: Rung) => boolean;
@@ -82,6 +99,7 @@ interface ProgressStore extends SavedProgress {
   closeCourse: () => void;
   /** Leaving a Learn lesson part-way: it starts again from step 1. */
   leaveCourse: () => void;
+  markStreakShown: (day: string) => void;
 }
 
 export const useProgressStore = create<ProgressStore>()(
@@ -111,8 +129,13 @@ export const useProgressStore = create<ProgressStore>()(
       },
       setLevel(level) {
         const session = get().currentSession;
+        const rating = get().rating;
+        const start = startingRating(level);
+        // A rating already inside the chosen level stays; otherwise it starts again from that level.
+        const kept = rating && levelForRating(rating.value) === level;
         set({
           level,
+          rating: kept ? rating : { ...start, best: Math.max(rating?.best ?? 0, start.best) },
           currentSession: session && relevelSession(session, get().attempts, level),
         });
       },
@@ -170,11 +193,11 @@ export const useProgressStore = create<ProgressStore>()(
         const next = applyAnswer(session, puzzle, move);
         if (next === session) return;
         if (next.phase === 'feedback') {
-          const result = attemptFor(session, puzzle.id, new Date());
-          set({
-            attempts: [...get().attempts, result],
-            currentSession: { ...next, results: [...session.results, result] },
-          });
+          const { attempt, ...recorded } = recordAttempt(
+            get(),
+            attemptFor(session, puzzle.id, new Date()),
+          );
+          set({ ...recorded, currentSession: { ...next, results: [...session.results, attempt] } });
         } else set({ currentSession: next });
       },
       hint() {
@@ -209,16 +232,19 @@ export const useProgressStore = create<ProgressStore>()(
         const puzzle = puzzleById[session.puzzleIds[session.index]];
         const ply = Math.max(0, Math.min(puzzle.moves.length, session.ply + delta));
         if (ply === puzzle.moves.length) {
-          const result = { ...attemptFor(session, puzzle.id, new Date()), independent: false };
+          const { attempt, ...recorded } = recordAttempt(get(), {
+            ...attemptFor(session, puzzle.id, new Date()),
+            independent: false,
+          });
           set({
-            attempts: [...get().attempts, result],
+            ...recorded,
             currentSession: {
               ...session,
               ply,
               phase: 'feedback',
               acceptedFen: positionAfter(puzzle.fen, puzzle.moves),
               acceptedMove: puzzle.moves.at(-1)!,
-              results: [...session.results, result],
+              results: [...session.results, attempt],
             },
           });
         } else set({ currentSession: { ...session, ply } });
@@ -459,6 +485,9 @@ export const useProgressStore = create<ProgressStore>()(
         const progress = get().courseProgress;
         set({ courseProgress: { ...progress, current: restartCourseRun(progress.current) } });
       },
+      markStreakShown(day) {
+        set({ streakShownOn: day });
+      },
     }),
     {
       name: PROGRESS_KEY,
@@ -471,11 +500,13 @@ export const useProgressStore = create<ProgressStore>()(
         guideProgress,
         lessonProgress,
         level,
+        rating,
         skillProgress,
         visionScores,
         routeRuns,
         courseProgress,
         settings,
+        streakShownOn,
       }) => ({
         attempts,
         completions,
@@ -483,11 +514,13 @@ export const useProgressStore = create<ProgressStore>()(
         guideProgress,
         lessonProgress,
         level,
+        rating,
         skillProgress,
         visionScores,
         routeRuns,
         courseProgress,
         settings,
+        streakShownOn,
       }),
       onRehydrateStorage: () => () => {
         useProgressStore.setState({ hydrated: true });

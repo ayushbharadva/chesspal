@@ -14,6 +14,7 @@ import {
   type SavedProgress,
 } from '@/progress/types';
 import { emptyVisionScores, KEPT_SCORES } from '@/vision/coordinates';
+import { startingRating } from '@/workout/rating';
 import { restartPuzzle } from '@/workout/session';
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -38,8 +39,12 @@ function attempt(value: unknown) {
     typeof value.independent === 'boolean' &&
     validDate(value.dateKey) &&
     typeof value.completedAt === 'string' &&
-    Number.isFinite(Date.parse(value.completedAt))
+    Number.isFinite(Date.parse(value.completedAt)) &&
+    (value.ratingChange === undefined || Number.isInteger(value.ratingChange))
   );
+}
+function rating(value: unknown) {
+  return record(value) && integer(value.value) && integer(value.best) && integer(value.rated);
 }
 
 function lessonIdentity(value: Record<string, unknown>) {
@@ -265,11 +270,18 @@ export function validProgress(value: unknown): value is SavedProgress {
     return false;
   if (value.lessonProgress !== undefined && !lessonProgress(value.lessonProgress)) return false;
   if (value.level !== undefined && value.level !== null && !puzzleLevel(value.level)) return false;
+  if (value.rating !== undefined && value.rating !== null && !rating(value.rating)) return false;
   if (value.skillProgress !== undefined && !skillProgress(value.skillProgress)) return false;
   if (value.visionScores !== undefined && !visionScores(value.visionScores)) return false;
   if (value.routeRuns !== undefined && !routeRuns(value.routeRuns)) return false;
   if (value.courseProgress !== undefined && !courseProgress(value.courseProgress)) return false;
   if (value.settings !== undefined && !settings(value.settings)) return false;
+  if (
+    value.streakShownOn !== undefined &&
+    value.streakShownOn !== null &&
+    !validDate(value.streakShownOn)
+  )
+    return false;
   if (
     !value.completions.every(
       (item: unknown) =>
@@ -418,11 +430,14 @@ export function decodeProgress(raw: string) {
       currentSession: session && restartPuzzle(session),
       lessonProgress: lessonProgressFor(state.lessonProgress),
       level: state.level ?? null,
+      // Saves from before ratings start at the middle of their level.
+      rating: state.rating ?? (state.level ? startingRating(state.level) : null),
       skillProgress: skillProgressByLevel(state.skillProgress, state.level),
       visionScores: state.visionScores ?? emptyVisionScores(),
       routeRuns: state.routeRuns ?? [],
       courseProgress: courseProgressFor(state.courseProgress),
       settings: { ...defaultSettings(), ...state.settings },
+      streakShownOn: state.streakShownOn ?? null,
     },
   };
 }

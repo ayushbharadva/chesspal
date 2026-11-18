@@ -47,6 +47,7 @@ export default function HomeScreen() {
   const startLesson = useProgressStore((state) => state.startLesson);
   const start = useProgressStore((state) => state.startPractice);
   const level = useProgressStore((state) => state.level);
+  const rating = useProgressStore((state) => state.rating);
   const routeRuns = useProgressStore((state) => state.routeRuns);
   const course = useProgressStore((state) => state.courseProgress);
   const startCourse = useProgressStore((state) => state.startCourse);
@@ -98,7 +99,11 @@ export default function HomeScreen() {
             accessible
             accessibilityLabel={`Practice streak: ${streak} ${streak === 1 ? 'day' : 'days'}`}>
             <BumpOnRise value={streak}>
-              <Pill icon="flame" tone={streak ? 'accent' : 'muted'} label={String(streak)} />
+              <Pill
+                icon="flame"
+                tone={streak ? 'accent' : 'muted'}
+                label={`${streak} ${streak === 1 ? 'day' : 'days'}`}
+              />
             </BumpOnRise>
           </View>
           <Pressable
@@ -136,7 +141,11 @@ export default function HomeScreen() {
 
       {/* A plain card while the Learn lesson leads, so Home has one hero. */}
       <Card variant={learnFirst ? 'surface' : 'hero'}>
-        <Pill tone={learnFirst ? 'accent' : 'onHero'} icon="puzzle" label={levelName(level)} />
+        <Pill
+          tone={learnFirst ? 'accent' : 'onHero'}
+          icon="puzzle"
+          label={rating ? `${levelName(level)} · ${rating.value}` : levelName(level)}
+        />
         <View style={styles.heroText}>
           <ThemedText
             type={learnFirst ? 'headline' : 'title'}

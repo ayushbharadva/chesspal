@@ -25,6 +25,7 @@ import { type Session } from '@/progress/types';
 import { RUNG_NAMES } from '@/skills/ladder';
 import { wrongMoveMessage } from '@/workout/refutation';
 import { useProgressStore } from '@/progress/store';
+import { formatRatingChange } from '@/workout/rating';
 
 export default function WorkoutScreen() {
   const session = useProgressStore((state) => state.currentSession);
@@ -334,6 +335,7 @@ export default function WorkoutScreen() {
             icon={lastResult?.independent ? 'check' : 'sparkles'}
             tone={lastResult?.independent ? 'success' : 'accent'}
             title={lastResult?.independent ? 'Correct!' : 'Solved with help'}
+            ratingChange={lastResult?.ratingChange}
             live>
             {puzzle.explanation}
           </Feedback>
@@ -367,24 +369,38 @@ function Feedback({
   tone,
   title,
   children,
+  ratingChange,
   live = false,
 }: {
   icon: IconName;
   tone: 'accent' | 'success' | 'danger';
   title: string;
   children: string;
+  /** Shown beside the title after a rated first try. */
+  ratingChange?: number;
   live?: boolean;
 }) {
   return (
     <View style={styles.feedback}>
       <IconBadge name={icon} tone={tone} size={36} solid />
       <View style={styles.feedbackText}>
-        <ThemedText
-          type={live ? 'headline' : 'smallBold'}
-          themeColor={live ? 'text' : tone}
-          accessibilityLiveRegion="polite">
-          {title}
-        </ThemedText>
+        <View style={styles.feedbackTitle}>
+          <ThemedText
+            type={live ? 'headline' : 'smallBold'}
+            themeColor={live ? 'text' : tone}
+            accessibilityLiveRegion="polite"
+            style={styles.feedbackTitleText}>
+            {title}
+          </ThemedText>
+          {ratingChange !== undefined && (
+            <ThemedText
+              type="subtitle"
+              themeColor={ratingChange < 0 ? 'danger' : 'success'}
+              accessibilityLabel={`Rating ${formatRatingChange(ratingChange)}`}>
+              {formatRatingChange(ratingChange)}
+            </ThemedText>
+          )}
+        </View>
         <ThemedText>{children}</ThemedText>
       </View>
     </View>
@@ -407,4 +423,6 @@ const styles = StyleSheet.create({
   action: { flex: 1 },
   feedback: { flexDirection: 'row', gap: Spacing.three, alignItems: 'flex-start' },
   feedbackText: { flex: 1, gap: Spacing.one },
+  feedbackTitle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  feedbackTitleText: { flex: 1 },
 });

@@ -44,6 +44,7 @@ export default function ProgressScreen() {
   const bestStreak = bestActivityStreak(days);
   const dayCount = (count: number) => `${count} ${count === 1 ? 'day' : 'days'}`;
   const level = useProgressStore((state) => state.level);
+  const rating = useProgressStore((state) => state.rating);
   const skillProgress = useProgressStore((state) => state.skillProgress);
   const visionScores = useProgressStore((state) => state.visionScores);
   const themes = useMemo(() => {
@@ -120,6 +121,8 @@ export default function ProgressScreen() {
           <EmptyState title="No puzzles yet" detail="Solve a few and your numbers show up here." />
         )}
         <View style={styles.list}>
+          {rating && <Stat label="Puzzle rating" value={String(rating.value)} />}
+          {rating && <Stat label="Best rating" value={String(rating.best)} />}
           <Stat label="Puzzles played" value={String(attempts.length)} />
           <Stat label="Solved without help" value={String(independent)} />
           <Stat label="Solved with help" value={String(attempts.length - independent)} last />
