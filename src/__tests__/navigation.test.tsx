@@ -1112,3 +1112,15 @@ it('celebrates the streak once a day after the first finished round', async () =
   }
   expect(app.getPathname()).toBe('/result');
 });
+
+it('opens the streak screen from the streak pill on Home without marking a celebration', async () => {
+  useProgressStore.setState({ streakShownOn: null });
+  const app = await renderApp();
+  await fireEvent.press(screen.getByRole('button', { name: 'Practice streak: 0 days' }));
+  expect(app.getPathname()).toBe('/streak');
+  expect(screen.getByLabelText('0 day streak')).toBeOnTheScreen();
+  expect(screen.getByText('Finish a puzzle round or a lesson to start one.')).toBeOnTheScreen();
+  expect(useProgressStore.getState().streakShownOn).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+  expect(app.getPathname()).toBe('/');
+});

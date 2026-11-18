@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -18,7 +18,9 @@ import { useProgressStore } from '@/progress/store';
 import { CHIME_DELAY_MS, playSound } from '@/sounds/play-sound';
 import { activityStreak } from '@/utils/date-key';
 
+/** Opens from Home's streak pill, or with `celebrate` after the day's first finished practice. */
 export default function StreakScreen() {
+  const celebrate = useLocalSearchParams<{ celebrate?: string }>().celebrate === '1';
   const today = useLocalDate();
   const theme = useTheme();
   const haptic = useHaptics();
@@ -26,8 +28,9 @@ export default function StreakScreen() {
   const lessons = useProgressStore((state) => state.lessonProgress.attempts);
   const courseResults = useProgressStore((state) => state.courseProgress.results);
   const streak = activityStreak(practiceDates(completions, lessons, courseResults), today);
-  // Celebrate once as the screen opens.
+  // Celebrate once as the screen opens after practice; opening it from Home stays quiet.
   useEffect(() => {
+    if (!celebrate) return;
     const timer = setTimeout(() => {
       haptic('success');
       playSound('correct');
@@ -45,12 +48,12 @@ export default function StreakScreen() {
         />
       }>
       <View style={styles.hero} accessible accessibilityLabel={`${streak} day streak`}>
-        <PopIn delay={120}>
+        <PopIn delay={celebrate ? 120 : 0}>
           <View style={[styles.flame, { backgroundColor: theme.accentSurface }]}>
             <Icon name="flame" size={72} color="streak" fill="streak" strokeWidth={2.2} />
           </View>
         </PopIn>
-        <CountUp from={Math.max(0, streak - 1)} value={streak}>
+        <CountUp from={celebrate ? Math.max(0, streak - 1) : streak} value={streak}>
           {(shown) => (
             <ThemedText type="display" themeColor="streak" style={styles.count}>
               {String(shown)}
@@ -61,9 +64,11 @@ export default function StreakScreen() {
           day streak
         </ThemedText>
         <ThemedText themeColor="textSecondary" style={styles.note}>
-          {streak === 1
-            ? 'You started a streak. Play tomorrow to keep it going.'
-            : 'Play tomorrow to keep it going.'}
+          {streak === 0
+            ? 'Finish a puzzle round or a lesson to start one.'
+            : streak === 1
+              ? 'You started a streak. Play tomorrow to keep it going.'
+              : 'Play tomorrow to keep it going.'}
         </ThemedText>
       </View>
       <Card>

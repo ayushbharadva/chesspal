@@ -18,6 +18,6 @@ export function useStreakCelebration(finished: boolean) {
     );
     if (state.streakShownOn === today || !dates.includes(today)) return;
     state.markStreakShown(today);
-    router.push('/streak');
+    router.push({ pathname: '/streak', params: { celebrate: '1' } });
   }, [finished, today]);
 }

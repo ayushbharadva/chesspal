@@ -95,9 +95,11 @@ export default function HomeScreen() {
           <ThemedText type="headline">ChessPal</ThemedText>
         </View>
         <View style={styles.topActions}>
-          <View
-            accessible
-            accessibilityLabel={`Practice streak: ${streak} ${streak === 1 ? 'day' : 'days'}`}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Practice streak: ${streak} ${streak === 1 ? 'day' : 'days'}`}
+            hitSlop={Spacing.two}
+            onPress={() => router.push('/streak')}>
             <BumpOnRise value={streak}>
               <Pill
                 icon="flame"
@@ -105,7 +107,7 @@ export default function HomeScreen() {
                 label={`${streak} ${streak === 1 ? 'day' : 'days'}`}
               />
             </BumpOnRise>
-          </View>
+          </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Settings"
