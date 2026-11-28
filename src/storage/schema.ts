@@ -2,7 +2,8 @@ import { guideById, puzzleById } from '@/content';
 import { readPosition } from '@/chess';
 import { courseLessonById } from '@/content/course';
 import { branchForGuide } from '@/content/lessons';
-import { lessonTarget } from '@/learning/lesson';
+import { restartCourseRun } from '@/course/path';
+import { lessonTarget, restartLesson } from '@/learning/lesson';
 import { PUZZLE_LEVELS, SKILL_THEMES } from '@/content/types';
 import { ROUTE_FORKS } from '@/daily-route/route';
 import {
@@ -13,6 +14,8 @@ import {
   type SavedProgress,
 } from '@/progress/types';
 import { emptyVisionScores, KEPT_SCORES } from '@/vision/coordinates';
+import { startingRating } from '@/workout/rating';
+import { restartPuzzle } from '@/workout/session';
 
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -36,8 +39,12 @@ function attempt(value: unknown) {
     typeof value.independent === 'boolean' &&
     validDate(value.dateKey) &&
     typeof value.completedAt === 'string' &&
-    Number.isFinite(Date.parse(value.completedAt))
+    Number.isFinite(Date.parse(value.completedAt)) &&
+    (value.ratingChange === undefined || Number.isInteger(value.ratingChange))
   );
+}
+function rating(value: unknown) {
+  return record(value) && integer(value.value) && integer(value.best) && integer(value.rated);
 }
 
 function lessonIdentity(value: Record<string, unknown>) {
@@ -263,11 +270,18 @@ export function validProgress(value: unknown): value is SavedProgress {
     return false;
   if (value.lessonProgress !== undefined && !lessonProgress(value.lessonProgress)) return false;
   if (value.level !== undefined && value.level !== null && !puzzleLevel(value.level)) return false;
+  if (value.rating !== undefined && value.rating !== null && !rating(value.rating)) return false;
   if (value.skillProgress !== undefined && !skillProgress(value.skillProgress)) return false;
   if (value.visionScores !== undefined && !visionScores(value.visionScores)) return false;
   if (value.routeRuns !== undefined && !routeRuns(value.routeRuns)) return false;
   if (value.courseProgress !== undefined && !courseProgress(value.courseProgress)) return false;
   if (value.settings !== undefined && !settings(value.settings)) return false;
+  if (
+    value.streakShownOn !== undefined &&
+    value.streakShownOn !== null &&
+    !validDate(value.streakShownOn)
+  )
+    return false;
   if (
     !value.completions.every(
       (item: unknown) =>
@@ -331,6 +345,17 @@ export function validProgress(value: unknown): value is SavedProgress {
       /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(session.acceptedMove))
   ))
     return false;
+  // Saves from before wrong-move replies have no `wrongMove`; a shown one belongs to a puzzle in play.
+  if (
+    session.wrongMove !== undefined &&
+    session.wrongMove !== null &&
+    !(
+      typeof session.wrongMove === 'string' &&
+      /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(session.wrongMove) &&
+      session.phase === 'solve'
+    )
+  )
+    return false;
   if (
     session.mode === 'skill'
       ? !record(session.skill) ||
@@ -365,12 +390,21 @@ export function validProgress(value: unknown): value is SavedProgress {
   return session.results.length === session.index + (session.phase === 'feedback' ? 1 : 0);
 }
 
-/** A run in a lesson that has since been removed or shortened starts over. */
+/** A run in a lesson that has since been removed or shortened is dropped; others start over. */
 function courseProgressFor(value: SavedProgress['courseProgress'] | undefined) {
   if (!value) return emptyCourseProgress();
   const entry = value.current && courseLessonById[value.current.lessonId];
   const fits = entry && value.current!.step <= entry.lesson.steps.length;
-  return { ...value, current: fits ? value.current : null };
+  return { ...value, current: fits ? restartCourseRun(value.current) : null };
+}
+
+/** Opening lessons left part-way start again from their first move. */
+function lessonProgressFor(value: SavedProgress['lessonProgress'] | undefined) {
+  if (!value) return emptyLessonProgress();
+  const sessions = Object.fromEntries(
+    Object.entries(value.sessions).map(([key, session]) => [key, restartLesson(session)]),
+  );
+  return { ...value, sessions };
 }
 
 export function decodeProgress(raw: string) {
@@ -379,22 +413,31 @@ export function decodeProgress(raw: string) {
     throw new Error('Invalid saved progress');
   const { state } = envelope;
   const skill = state.currentSession?.skill;
+  // Skill rounds saved before levels were recorded were played at the saved level.
+  const saved = state.currentSession && {
+    ...state.currentSession,
+    wrongMove: state.currentSession.wrongMove ?? null,
+  };
+  const session =
+    saved && skill && skill.level === undefined
+      ? { ...saved, skill: { ...skill, level: state.level ?? 1 } }
+      : saved;
   return {
     ...envelope,
     state: {
       ...state,
-      // Skill rounds saved before levels were recorded were played at the saved level.
-      currentSession:
-        skill && skill.level === undefined
-          ? { ...state.currentSession!, skill: { ...skill, level: state.level ?? 1 } }
-          : state.currentSession,
-      lessonProgress: state.lessonProgress ?? emptyLessonProgress(),
+      // Reopening the app starts an unfinished puzzle or lesson from the beginning.
+      currentSession: session && restartPuzzle(session),
+      lessonProgress: lessonProgressFor(state.lessonProgress),
       level: state.level ?? null,
+      // Saves from before ratings start at the middle of their level.
+      rating: state.rating ?? (state.level ? startingRating(state.level) : null),
       skillProgress: skillProgressByLevel(state.skillProgress, state.level),
       visionScores: state.visionScores ?? emptyVisionScores(),
       routeRuns: state.routeRuns ?? [],
       courseProgress: courseProgressFor(state.courseProgress),
       settings: { ...defaultSettings(), ...state.settings },
+      streakShownOn: state.streakShownOn ?? null,
     },
   };
 }

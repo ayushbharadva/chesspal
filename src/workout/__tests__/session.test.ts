@@ -8,6 +8,8 @@ import {
   makeSession,
   nextPuzzle,
   relevelSession,
+  restartPuzzle,
+  ROUND_SIZE,
   selectPuzzles,
 } from '@/workout/session';
 
@@ -100,8 +102,8 @@ it.each(['daily', 'extra'] as const)(
 
 it('keeps future reviews out of a workout while unseen puzzles are available', () => {
   const attempted = puzzles.slice(0, 20).map((puzzle) => attempt(puzzle.id, true));
-  const ids = selectPuzzles(attempted, 'daily', 10, today);
-  expect(ids).toHaveLength(10);
+  const ids = selectPuzzles(attempted, 'daily', ROUND_SIZE, today);
+  expect(ids).toHaveLength(5);
   expect(ids.every((id) => !attempted.some((item) => item.puzzleId === id))).toBe(true);
   expect(makeSession('dated', 'daily', today, attempted).puzzleIds).toEqual(ids);
 });
@@ -203,8 +205,8 @@ describe('relevelSession', () => {
     const finished = nextPuzzle({ ...played, results: [result] });
     const releveled = relevelSession(finished, [result], 5);
     expect(releveled.puzzleIds[0]).toBe(first.id);
-    expect(levels(releveled.puzzleIds.slice(1))).toEqual([4, 4, 5, 5, 5, 5, 5, 5, 5]);
-    expect(new Set(releveled.puzzleIds).size).toBe(10);
+    expect(levels(releveled.puzzleIds.slice(1))).toEqual([4, 5, 5, 5]);
+    expect(new Set(releveled.puzzleIds).size).toBe(5);
     expect(releveled.index).toBe(1);
   });
 
@@ -235,4 +237,23 @@ describe('relevelSession', () => {
     const done = { ...makeSession('daily', 'daily', today, [], 1), phase: 'complete' as const };
     expect(relevelSession(done, [], 5)).toBe(done);
   });
+});
+
+it('starts the current puzzle over without forgetting help, and leaves finished ones alone', () => {
+  const puzzle = puzzles.find((candidate) => candidate.moves.length >= 3)!;
+  const round = { ...makeSession('restart', 'extra', '2026-11-18', []), puzzleIds: [puzzle.id] };
+  const midway = {
+    ...applyAnswer(round, puzzle, puzzle.moves[0]),
+    hintsShown: 2,
+    usedHelp: true,
+    mistakes: 1,
+    lastWrong: true,
+  };
+  expect(midway.ply).toBe(2);
+  expect(restartPuzzle(midway)).toEqual({ ...midway, ply: 0, hintsShown: 0, lastWrong: false });
+  expect(restartPuzzle(round)).toBe(round);
+  const replay = { ...round, phase: 'replay' as const, ply: 2, hintsShown: 3, usedHelp: true };
+  expect(restartPuzzle(replay)).toEqual({ ...replay, ply: 0 });
+  const feedback = { ...round, phase: 'feedback' as const };
+  expect(restartPuzzle(feedback)).toBe(feedback);
 });

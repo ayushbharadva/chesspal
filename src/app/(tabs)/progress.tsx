@@ -7,11 +7,13 @@ import { Card } from '@/components/card';
 import { type IconName } from '@/components/icon';
 import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
+import { EmptyState, ProgressRing } from '@/components/illustrations';
 import { IconBadge, ListRow, Pill, ProgressBar, SectionTitle } from '@/components/ui';
 import { guides, puzzleById } from '@/content';
 import { levelName } from '@/content/levels';
 import { skillById, skillUnits } from '@/content/skills';
 import { bestRun } from '@/daily-route/route';
+import { SHOW_OPENINGS } from '@/constants/features';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { courseLessons } from '@/content/course';
@@ -42,6 +44,7 @@ export default function ProgressScreen() {
   const bestStreak = bestActivityStreak(days);
   const dayCount = (count: number) => `${count} ${count === 1 ? 'day' : 'days'}`;
   const level = useProgressStore((state) => state.level);
+  const rating = useProgressStore((state) => state.rating);
   const skillProgress = useProgressStore((state) => state.skillProgress);
   const visionScores = useProgressStore((state) => state.visionScores);
   const themes = useMemo(() => {
@@ -102,15 +105,24 @@ export default function ProgressScreen() {
 
       <SectionTitle>Puzzles</SectionTitle>
       <Card>
-        <View style={styles.headlineStat}>
-          <ThemedText type="stat">
-            {attempts.length ? `${Math.round((independent / attempts.length) * 100)}%` : '–'}
-          </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            {attempts.length ? 'solved without help' : 'No puzzles yet'}
-          </ThemedText>
-        </View>
+        {attempts.length ? (
+          <View style={styles.ringStat}>
+            <View style={styles.ring}>
+              <ProgressRing value={independent / attempts.length} />
+              <View style={styles.ringLabel}>
+                <ThemedText type="headline">{`${Math.round((independent / attempts.length) * 100)}%`}</ThemedText>
+              </View>
+            </View>
+            <ThemedText type="small" themeColor="textSecondary" style={styles.ringCaption}>
+              solved without help
+            </ThemedText>
+          </View>
+        ) : (
+          <EmptyState title="No puzzles yet" detail="Solve a few and your numbers show up here." />
+        )}
         <View style={styles.list}>
+          {rating && <Stat label="Puzzle rating" value={String(rating.value)} />}
+          {rating && <Stat label="Best rating" value={String(rating.best)} />}
           <Stat label="Puzzles played" value={String(attempts.length)} />
           <Stat label="Solved without help" value={String(independent)} />
           <Stat label="Solved with help" value={String(attempts.length - independent)} last />
@@ -136,14 +148,18 @@ export default function ProgressScreen() {
         )}
       </Card>
 
-      <SectionTitle>Openings</SectionTitle>
-      <Card>
-        <View style={styles.list}>
-          <Stat label="Guides practiced" value={`${learned} / ${guides.length}`} />
-          <Stat label="Lines played from memory" value={String(fromMemory)} />
-          <Stat label="New positions solved" value={String(newPositions)} last />
-        </View>
-      </Card>
+      {SHOW_OPENINGS && (
+        <>
+          <SectionTitle>Openings</SectionTitle>
+          <Card>
+            <View style={styles.list}>
+              <Stat label="Guides practiced" value={`${learned} / ${guides.length}`} />
+              <Stat label="Lines played from memory" value={String(fromMemory)} />
+              <Stat label="New positions solved" value={String(newPositions)} last />
+            </View>
+          </Card>
+        </>
+      )}
 
       <SectionTitle>More</SectionTitle>
       <Card>
@@ -267,7 +283,10 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     gap: Spacing.two,
   },
-  headlineStat: { gap: Spacing.half },
+  ringStat: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  ring: { width: 96, height: 96, alignItems: 'center', justifyContent: 'center' },
+  ringLabel: { position: 'absolute' },
+  ringCaption: { flex: 1 },
   list: { marginTop: -Spacing.two },
   row: {
     flexDirection: 'row',

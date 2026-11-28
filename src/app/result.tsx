@@ -7,12 +7,15 @@ import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
+import { CountUp, PopIn } from '@/components/motion';
 import { IconBadge, Pill, ProgressBar } from '@/components/ui';
 import { puzzleById } from '@/content';
+import { levelName } from '@/content/levels';
 import { skillById } from '@/content/skills';
 import { RoutePath } from '@/components/route-path';
 import { bestRun, ROUTE_MAX_SCORE, routePar, routeScore, routeSteps } from '@/daily-route/route';
 import { Spacing } from '@/constants/theme';
+import { useStreakCelebration } from '@/hooks/use-streak-celebration';
 import { useProgressStore } from '@/progress/store';
 import {
   availableRungs,
@@ -23,6 +26,7 @@ import {
   type Rung,
 } from '@/skills/ladder';
 import { strengthsAndWeaknesses } from '@/skills/themes';
+import { formatRatingChange, levelForRating, type PuzzleRating } from '@/workout/rating';
 
 export default function ResultScreen() {
   const session = useProgressStore((state) => state.currentSession);
@@ -31,7 +35,9 @@ export default function ResultScreen() {
   const attempts = useProgressStore((state) => state.attempts);
   const skillProgress = useProgressStore((state) => state.skillProgress);
   const routeRuns = useProgressStore((state) => state.routeRuns);
+  const rating = useProgressStore((state) => state.rating);
   const insight = useMemo(() => strengthsAndWeaknesses(attempts, puzzleById), [attempts]);
+  useStreakCelebration(session?.phase === 'complete');
   if (session?.phase !== 'complete')
     return (
       <Screen>
@@ -40,6 +46,8 @@ export default function ResultScreen() {
       </Screen>
     );
   const independent = session.results.filter((result) => result.independent).length;
+  const rated = session.results.filter((result) => result.ratingChange !== undefined);
+  const ratingChange = rated.reduce((sum, result) => sum + result.ratingChange!, 0);
   const skill = session.skill;
   const cleared = skill ? rungCleared(independent) : false;
   const available = skill ? availableRungs(skill.theme, skill.level) : [];
@@ -58,7 +66,9 @@ export default function ResultScreen() {
   return (
     <Screen>
       <Card variant="hero">
-        <IconBadge name={skill && !cleared ? 'target' : 'trophy'} tone="hero" size={52} />
+        <PopIn delay={120}>
+          <IconBadge name={skill && !cleared ? 'target' : 'trophy'} tone="hero" size={52} />
+        </PopIn>
         <View style={styles.heroText}>
           <Pill
             tone="onHero"
@@ -85,13 +95,20 @@ export default function ResultScreen() {
                     : 'Challenge done!'
                 : independent === session.results.length
                   ? 'Perfect round!'
-                  : 'Nice work!'}
+                  : independent * 2 >= session.results.length
+                    ? 'Nice work!'
+                    : 'Keep going!'}
           </ThemedText>
         </View>
         <View style={styles.score}>
-          <ThemedText type="stat" themeColor="heroAccent">
-            {route ? `${points} points` : `${independent} / ${session.results.length}`}
-          </ThemedText>
+          {/* The score counts up once, the moment the round is over. */}
+          <CountUp value={route ? points : independent}>
+            {(shown) => (
+              <ThemedText type="stat" themeColor="heroAccent">
+                {route ? `${shown} points` : `${shown} / ${session.results.length}`}
+              </ThemedText>
+            )}
+          </CountUp>
           <ThemedText themeColor="onHeroSecondary">
             {route ? `out of ${ROUTE_MAX_SCORE}` : 'solved without help'}
           </ThemedText>
@@ -113,6 +130,7 @@ export default function ResultScreen() {
           </ThemedText>
         )}
       </Card>
+      {rating && rated.length > 0 && <RatingCard rating={rating} change={ratingChange} />}
       {!skill && (insight.strong[0] || insight.weak[0]) && (
         <Card>
           {insight.strong[0] && (
@@ -188,6 +206,36 @@ export default function ResultScreen() {
   );
 }
 
+/** The rating after the round, counting up from where it started, and a new level when reached. */
+function RatingCard({ rating, change }: { rating: PuzzleRating; change: number }) {
+  const before = rating.value - change;
+  const level = levelForRating(rating.value);
+  return (
+    <Card>
+      <View
+        style={styles.insight}
+        accessible
+        accessibilityLabel={`Puzzle rating ${rating.value}, ${formatRatingChange(change)} this round`}>
+        <IconBadge name="chart" tone="accent" size={36} />
+        <View style={styles.insightText}>
+          <ThemedText type="label" themeColor="textSecondary">
+            Puzzle rating
+          </ThemedText>
+          <CountUp from={before} value={rating.value}>
+            {(shown) => <ThemedText type="title">{String(shown)}</ThemedText>}
+          </CountUp>
+        </View>
+        <Pill tone={change < 0 ? 'danger' : 'success'} label={formatRatingChange(change)} />
+      </View>
+      {level > levelForRating(before) && (
+        <ThemedText type="smallBold" themeColor="success">
+          {`You moved up to ${levelName(level)}.`}
+        </ThemedText>
+      )}
+    </Card>
+  );
+}
+
 function Insight({
   label,
   value,
@@ -201,7 +249,7 @@ function Insight({
     <View style={styles.insight} accessible accessibilityLabel={`${label}: ${value}`}>
       <IconBadge name={tone === 'success' ? 'trophy' : 'target'} tone={tone} size={36} />
       <View style={styles.insightText}>
-        <ThemedText type="overline" themeColor="textSecondary">
+        <ThemedText type="label" themeColor="textSecondary">
           {label}
         </ThemedText>
         <ThemedText type="headline">{value}</ThemedText>

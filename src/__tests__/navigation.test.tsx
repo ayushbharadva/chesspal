@@ -5,17 +5,35 @@ import { act, cleanup, fireEvent, renderRouter, screen } from 'expo-router/testi
 
 import { guideById, puzzleById, puzzles } from '@/content';
 import { courseLessonById, courseLessons } from '@/content/course';
+import { refutationsAt } from '@/content/refutations';
 import { coursePuzzles } from '@/course/steps';
 import { skillById } from '@/content/skills';
 import { branchForGuide, transfersForGuide } from '@/content/lessons';
-import { answerLesson, beginLesson, lessonAttempt, lessonKey } from '@/learning/lesson';
-import { describeMove, INITIAL_POSITION } from '@/chess';
+import {
+  answerLesson,
+  beginLesson,
+  lessonAttempt,
+  lessonKey,
+  restartLesson,
+} from '@/learning/lesson';
+import { describeMove, INITIAL_POSITION, legalMoves, playMove } from '@/chess';
 import { useColorSchemeName } from '@/hooks/use-theme';
 import { useProgressStore } from '@/progress/store';
 import { emptyProgress } from '@/progress/types';
 import { flushProgressWrites, PROGRESS_KEY } from '@/storage/storage';
 import { dateKey } from '@/utils/date-key';
+import { wrongMoveMessage } from '@/workout/refutation';
+import { startingRating } from '@/workout/rating';
 import { reviewQueue, reviewSchedule } from '@/workout/review';
+import { makeSession } from '@/workout/session';
+
+// Openings are switched off in the app; most tests still cover them, so they start switched on.
+let mockShowOpenings = true;
+jest.mock('@/constants/features', () => ({
+  get SHOW_OPENINGS() {
+    return mockShowOpenings;
+  },
+}));
 
 async function renderApp(initialUrl = '/') {
   const rendering = renderRouter('./src/app', { initialUrl });
@@ -27,40 +45,121 @@ async function move(uci: string) {
   await fireEvent.press(screen.getByTestId(`square-${uci.slice(2, 4)}`));
 }
 beforeEach(async () => {
+  mockShowOpenings = true;
   await flushProgressWrites();
   await AsyncStorage.clear();
   await useProgressStore.persist.rehydrate();
   useProgressStore.setState({
     ...emptyProgress(),
     level: 1,
+    rating: startingRating(1),
+    // Most tests are about other screens; the streak screen has its own test.
+    streakShownOn: dateKey(),
     hydrated: true,
     storageIssue: false,
-    lessonNotice: null,
   });
 });
 afterEach(async () => {
   await flushProgressWrites();
 });
 
-it('completes ten real puzzles, shows results and allows more practice', async () => {
+it('completes five real puzzles, shows results and allows more practice', async () => {
   const app = await renderApp();
   await fireEvent.press(screen.getByRole('button', { name: 'Start puzzles' }));
   expect(app.getPathname()).toBe('/workout');
-  expect(screen.getByText('Puzzle 1 of 10 · Beginner')).toBeOnTheScreen();
-  for (let index = 0; index < 10; index += 1) {
+  expect(screen.getByText('Puzzle 1 of 5 · Beginner')).toBeOnTheScreen();
+  for (let index = 0; index < 5; index += 1) {
     const session = useProgressStore.getState().currentSession!;
     const puzzle = puzzleById[session.puzzleIds[index]];
     for (let ply = 0; ply < puzzle.moves.length; ply += 2) await move(puzzle.moves[ply]);
     await fireEvent.press(
-      screen.getByRole('button', { name: index === 9 ? 'See results' : 'Next puzzle' }),
+      screen.getByRole('button', { name: index === 4 ? 'See results' : 'Next puzzle' }),
     );
   }
   expect(app.getPathname()).toBe('/result');
-  expect(screen.getByText('10 / 10')).toBeOnTheScreen();
-  expect(useProgressStore.getState().attempts).toHaveLength(10);
+  expect(screen.getByText('5 / 5')).toBeOnTheScreen();
+  expect(useProgressStore.getState().attempts).toHaveLength(5);
   await fireEvent.press(screen.getByRole('button', { name: 'More puzzles' }));
   expect(app.getPathname()).toBe('/workout');
   expect(useProgressStore.getState().currentSession!.mode).toBe('extra');
+});
+
+it('starts an unfinished puzzle over after leaving the round, keeping its help', async () => {
+  const app = await renderApp();
+  await fireEvent.press(screen.getByRole('button', { name: 'Start puzzles' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Hint' }));
+  const session = useProgressStore.getState().currentSession!;
+  const puzzle = puzzleById[session.puzzleIds[0]];
+  const wrong = legalMoves(puzzle.fen).find(
+    (candidate) =>
+      candidate.uci !== puzzle.moves[0] && !playMove(puzzle.fen, candidate.uci).checkmate,
+  )!;
+  await move(wrong.uci);
+  expect(useProgressStore.getState().currentSession).toMatchObject({
+    hintsShown: 1,
+    usedHelp: true,
+    mistakes: 1,
+  });
+  await act(() => router.back());
+  expect(app.getPathname()).toBe('/');
+  expect(useProgressStore.getState().currentSession).toMatchObject({
+    index: 0,
+    ply: 0,
+    hintsShown: 0,
+    lastWrong: false,
+    usedHelp: true,
+    mistakes: 1,
+  });
+  await fireEvent.press(screen.getByRole('button', { name: 'Resume puzzles' }));
+  expect(app.getPathname()).toBe('/workout');
+  expect(screen.queryByText('Hint 1')).not.toBeOnTheScreen();
+  expect(screen.queryByText('Not quite. Try again.')).not.toBeOnTheScreen();
+});
+
+it('answers a wrong move with the reply and a reason, then resets the puzzle', async () => {
+  await renderApp();
+  await fireEvent.press(screen.getByRole('button', { name: 'Start puzzles' }));
+  const session = useProgressStore.getState().currentSession!;
+  const puzzle = puzzleById[session.puzzleIds[0]];
+  const [wrong, refutation] = [...refutationsAt(puzzle.id, 0)!].find(
+    ([, candidate]) => candidate.reply,
+  )!;
+  await move(wrong);
+  expect(screen.getByText('Not quite.')).toBeOnTheScreen();
+  expect(screen.getByText(wrongMoveMessage(puzzle, 0, wrong, refutation, true))).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Hint' })).not.toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Back one move' })).not.toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Reset' }));
+  expect(screen.queryByText('Not quite.')).not.toBeOnTheScreen();
+  for (let ply = 0; ply < puzzle.moves.length; ply += 2) await move(puzzle.moves[ply]);
+  expect(useProgressStore.getState().attempts.at(-1)).toMatchObject({
+    puzzleId: puzzle.id,
+    independent: false,
+  });
+});
+
+it('takes back a wrong second move with Back one move, keeping the first', async () => {
+  const puzzle = puzzles.find((candidate) => candidate.moves.length === 3)!;
+  useProgressStore.setState({
+    currentSession: { ...makeSession('two-moves', 'extra', dateKey(), []), puzzleIds: [puzzle.id] },
+  });
+  await renderApp('/workout');
+  await move(puzzle.moves[0]);
+  const [wrong] = [...refutationsAt(puzzle.id, 2)!].find(([, candidate]) => candidate.reply)!;
+  await move(wrong);
+  expect(screen.getByText('Not quite.')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Back one move' }));
+  expect(screen.queryByText('Not quite.')).not.toBeOnTheScreen();
+  expect(useProgressStore.getState().currentSession).toMatchObject({
+    ply: 2,
+    wrongMove: null,
+    mistakes: 1,
+  });
+  await move(puzzle.moves[2]);
+  expect(useProgressStore.getState().attempts.at(-1)).toMatchObject({
+    puzzleId: puzzle.id,
+    independent: false,
+  });
 });
 
 it('records solution replay as assisted and keeps completion idempotent', async () => {
@@ -94,12 +193,17 @@ it('opens an independently solved due puzzle from Home and persists its next rev
     PROGRESS_KEY,
     JSON.stringify({
       version: 1,
-      state: { ...emptyProgress(), level: 1, attempts: [previousAttempt] },
+      state: {
+        ...emptyProgress(),
+        level: 1,
+        attempts: [previousAttempt],
+        streakShownOn: dateKey(now),
+      },
     }),
   );
   await useProgressStore.persist.rehydrate();
   const app = await renderApp();
-  expect(screen.getByText('Replay earlier puzzles so they stick')).toBeOnTheScreen();
+  expect(screen.getByText('Try earlier puzzles again')).toBeOnTheScreen();
   await fireEvent.press(screen.getByRole('button', { name: 'Review 1 puzzle' }));
   expect(app.getPathname()).toBe('/workout');
   expect(useProgressStore.getState().currentSession).toMatchObject({
@@ -159,7 +263,7 @@ it('restores a saved session and displays real progress', async () => {
   expect(screen.getByLabelText('Puzzles played: 0')).toBeOnTheScreen();
 });
 
-it('fades branch help, preserves an interrupted recall and records retries honestly', async () => {
+it('fades branch help, restarts an interrupted recall with its mistakes and records retries honestly', async () => {
   await renderApp('/lesson/italian-game');
   const branch = branchForGuide('italian-game', 'evans-gambit')!;
   await fireEvent.press(screen.getByRole('button', { name: `Choose ${branch.title}` }));
@@ -185,11 +289,11 @@ it('fades branch help, preserves an interrupted recall and records retries hones
     await useProgressStore.persist.rehydrate();
   });
   expect(useProgressStore.getState().lessonProgress.sessions[key]).toMatchObject({
-    ply: 2,
+    ply: 0,
     mistakes: 1,
     scaffold: 'recall',
   });
-  for (let ply = 2; ply < branch.moves.length; ply += 2) await move(branch.moves[ply]);
+  for (let ply = 0; ply < branch.moves.length; ply += 2) await move(branch.moves[ply]);
   expect(useProgressStore.getState().lessonProgress.attempts).toHaveLength(2);
   expect(useProgressStore.getState().lessonProgress.attempts.at(-1)?.independent).toBe(false);
   expect(useProgressStore.getState().attempts).toEqual([]);
@@ -213,9 +317,9 @@ it('returns to the requested main branch after playing a supported alternate', a
   await fireEvent.press(screen.getByRole('button', { name: 'Play' }));
   expect(useProgressStore.getState().lessonProgress.sessions[mainKey]).toMatchObject({
     targetId: 'main',
-    ply: 6,
+    ply: 0,
   });
-  for (let ply = 6; ply < main.moves.length; ply += 2) await move(main.moves[ply]);
+  for (let ply = 0; ply < main.moves.length; ply += 2) await move(main.moves[ply]);
   expect(useProgressStore.getState().lessonProgress.attempts.at(-1)?.targetId).toBe('main');
   expect(useProgressStore.getState().lessonProgress.sessions[alternateKey].ply).toBe(8);
   await fireEvent.press(screen.getByRole('button', { name: `Choose ${alternate.title}` }));
@@ -226,7 +330,7 @@ it('returns to the requested main branch after playing a supported alternate', a
   ).toEqual(['main', 'evans-gambit']);
 });
 
-it('explains a saved-branch resume and preserves both interrupted attempts', async () => {
+it('carries on into a variation left part-way, keeping its earlier help', async () => {
   const now = new Date();
   const mainKey = lessonKey('branch', 'italian-game', 'main');
   const alternateKey = lessonKey('branch', 'italian-game', 'evans-gambit');
@@ -235,26 +339,30 @@ it('explains a saved-branch resume and preserves both interrupted attempts', asy
   for (let ply = 0; ply < alternate.moves.length; ply += 2)
     guided = answerLesson(guided, alternate.moves[ply]);
   const first = lessonAttempt(guided, now);
-  let saved = beginLesson('italian-game', 'branch', 'evans-gambit', [first], now)!;
-  for (const ply of [0, 2, 4, 6, 8]) saved = answerLesson(saved, alternate.moves[ply]);
-  saved = { ...saved, usedHelp: true, hintShown: true, mistakes: 2 };
+  let left = beginLesson('italian-game', 'branch', 'evans-gambit', [first], now)!;
+  for (const ply of [0, 2, 4, 6, 8]) left = answerLesson(left, alternate.moves[ply]);
+  left = restartLesson({ ...left, usedHelp: true, hintShown: true, mistakes: 2 });
   let main = beginLesson('italian-game', 'branch', 'main', [], now)!;
   for (const ply of [0, 2, 4]) main = answerLesson(main, alternate.moves[ply]);
   useProgressStore.setState({
     lessonProgress: {
       ...emptyProgress().lessonProgress,
       attempts: [first],
-      sessions: { [mainKey]: main, [alternateKey]: saved },
+      sessions: { [mainKey]: main, [alternateKey]: left },
       selected: { 'italian-game': mainKey },
     },
   });
   await renderApp('/lesson/italian-game');
   await move('b2b4');
-  expect(screen.getByText(/Picking up where you left off in Evans Gambit/)).toBeOnTheScreen();
-  expect(useProgressStore.getState().lessonProgress.sessions[mainKey]).toEqual(main);
-  expect(useProgressStore.getState().lessonProgress.sessions[alternateKey]).toEqual(saved);
-  expect(useProgressStore.getState().lessonProgress.attempts).toEqual([first]);
-  await move(alternate.moves[10]);
+  expect(useProgressStore.getState().lessonProgress.sessions[mainKey]).toBeUndefined();
+  expect(useProgressStore.getState().lessonProgress.sessions[alternateKey]).toMatchObject({
+    id: main.id,
+    ply: 8,
+    usedHelp: true,
+    mistakes: 2,
+  });
+  for (const ply of [8, 10]) await move(alternate.moves[ply]);
+  expect(useProgressStore.getState().lessonProgress.attempts).toHaveLength(2);
   expect(useProgressStore.getState().lessonProgress.attempts.at(-1)?.independent).toBe(false);
 });
 
@@ -346,7 +454,7 @@ it('connects Home to a demonstration, related application and lesson-only activi
   expect(screen.getByLabelText('New positions solved: 1')).toBeOnTheScreen();
 });
 
-it('resumes an interrupted recalled lesson from Home after storage reload without resetting help', async () => {
+it('restarts an interrupted recalled lesson from Home after storage reload without resetting help', async () => {
   const now = new Date();
   const first = {
     id: 'earlier-guided',
@@ -374,12 +482,17 @@ it('resumes an interrupted recalled lesson from Home after storage reload withou
   await AsyncStorage.setItem(PROGRESS_KEY, JSON.stringify({ version: 1, state: saved }));
   await useProgressStore.persist.rehydrate();
   const app = await renderApp();
-  await fireEvent.press(screen.getByRole('button', { name: 'Resume lesson' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Restart lesson' }));
   expect(app.getPathname()).toBe('/lesson/italian-game');
-  expect(useProgressStore.getState().lessonProgress.sessions[key]).toEqual(session);
+  expect(useProgressStore.getState().lessonProgress.sessions[key]).toEqual(restartLesson(session));
+  expect(useProgressStore.getState().lessonProgress.sessions[key]).toMatchObject({
+    ply: 0,
+    usedHelp: true,
+    mistakes: 2,
+  });
   expect(screen.getByText('From memory')).toBeOnTheScreen();
   const branch = branchForGuide('italian-game', 'main')!;
-  for (let ply = session.ply; ply < branch.moves.length; ply += 2) await move(branch.moves[ply]);
+  for (let ply = 0; ply < branch.moves.length; ply += 2) await move(branch.moves[ply]);
   expect(useProgressStore.getState().lessonProgress.attempts.at(-1)?.independent).toBe(false);
 });
 
@@ -469,7 +582,7 @@ it('welcomes a new player, asks for a level once, then starts practice at that l
   expect(app.getPathname()).toBe('/workout');
   expect(screen.getByText('Tap or drag a piece to move.')).toBeOnTheScreen();
   const ids = useProgressStore.getState().currentSession!.puzzleIds;
-  expect(ids.map((id) => puzzleById[id].level)).toEqual([1, 1, 2, 2, 2, 2, 2, 2, 3, 3]);
+  expect(ids.map((id) => puzzleById[id].level)).toEqual([1, 2, 2, 2, 3]);
 });
 
 it('clears a skill round with four independent solves and records it', async () => {
@@ -495,6 +608,17 @@ it('clears a skill round with four independent solves and records it', async () 
   await fireEvent.press(screen.getByRole('button', { name: 'Next: at your level' }));
   expect(app.getPathname()).toBe('/workout');
   expect(screen.getByText('Find the best move')).toBeOnTheScreen();
+});
+
+it('hides openings from the tabs, Home and Progress while they are switched off', async () => {
+  mockShowOpenings = false;
+  await renderApp();
+  expect(screen.getByRole('button', { name: /^Learn, tab/ })).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: /^Openings, tab/ })).toBeNull();
+  expect(screen.queryByText('Openings')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: /^Progress, tab/ }));
+  expect(screen.getByText('Current streak')).toBeOnTheScreen();
+  expect(screen.queryByText('Guides practiced')).toBeNull();
 });
 
 it('moves between tabs and returns to the starting tab after a round', async () => {
@@ -533,7 +657,7 @@ it('moves between tabs and returns to the starting tab after a round', async () 
 it('switches the unstarted puzzles of a round in progress when the level changes', async () => {
   const app = await renderApp();
   await fireEvent.press(screen.getByRole('button', { name: 'Start puzzles' }));
-  expect(screen.getByText('Puzzle 1 of 10 · Beginner')).toBeOnTheScreen();
+  expect(screen.getByText('Puzzle 1 of 5 · Beginner')).toBeOnTheScreen();
   const first = useProgressStore.getState().currentSession!;
   const puzzle = puzzleById[first.puzzleIds[0]];
   for (let ply = 0; ply < puzzle.moves.length; ply += 2) await move(puzzle.moves[ply]);
@@ -545,12 +669,10 @@ it('switches the unstarted puzzles of a round in progress when the level changes
   await fireEvent.press(screen.getByRole('button', { name: /^Expert:/ }));
   const session = useProgressStore.getState().currentSession!;
   expect(session.puzzleIds[0]).toBe(puzzle.id);
-  expect(session.puzzleIds.slice(1).map((id) => puzzleById[id].level)).toEqual([
-    4, 4, 5, 5, 5, 5, 5, 5, 5,
-  ]);
+  expect(session.puzzleIds.slice(1).map((id) => puzzleById[id].level)).toEqual([4, 5, 5, 5]);
   await fireEvent.press(screen.getByRole('button', { name: 'Resume puzzles' }));
   expect(app.getPathname()).toBe('/workout');
-  expect(screen.getByText('Puzzle 2 of 10 · Hard')).toBeOnTheScreen();
+  expect(screen.getByText('Puzzle 2 of 5 · Hard')).toBeOnTheScreen();
 });
 
 it('plays a timed square trainer round and saves the score', async () => {
@@ -782,6 +904,25 @@ it('plays a Learn lesson to stars and unlocks the next one', async () => {
   expect(app.getPathname()).toBe('/course/square-names');
 });
 
+it('starts a Learn lesson over from step 1 after leaving it, keeping finished slips', async () => {
+  const app = await renderApp('/learn');
+  await fireEvent.press(screen.getByRole('button', { name: 'Start lesson: The goal of chess' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Black' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'White' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+  expect(useProgressStore.getState().courseProgress.current).toMatchObject({ step: 2, slips: 1 });
+  await act(() => router.back());
+  expect(app.getPathname()).toBe('/learn');
+  expect(useProgressStore.getState().courseProgress.current).toMatchObject({
+    lessonId: 'goal-of-chess',
+    step: 0,
+    slips: 1,
+  });
+  await fireEvent.press(screen.getByRole('button', { name: 'Start lesson: The goal of chess' }));
+  expect(screen.getByText(/Chess is a game for two players/)).toBeOnTheScreen();
+});
+
 it('checks taps on a Learn board and counts a finished lesson toward the streak', async () => {
   useProgressStore.getState().startCourse('goal-of-chess');
   const steps = courseLessonById['goal-of-chess'].lesson.steps.length;
@@ -855,4 +996,131 @@ it('solves the bundled puzzles inside a Learn lesson', async () => {
   }
   await fireEvent.press(screen.getByRole('button', { name: 'Finish' }));
   expect(screen.getByText('Perfect!')).toBeOnTheScreen();
+});
+
+describe('puzzle rating', () => {
+  async function solveCurrent(wrongFirst = false) {
+    const session = useProgressStore.getState().currentSession!;
+    const puzzle = puzzleById[session.puzzleIds[session.index]];
+    if (wrongFirst)
+      await act(() =>
+        useProgressStore.setState({ currentSession: { ...session, mistakes: 1, usedHelp: true } }),
+      );
+    for (let ply = 0; ply < puzzle.moves.length; ply += 2) await move(puzzle.moves[ply]);
+    return puzzle;
+  }
+
+  it('moves after each first try, shows the change and sums it on Results', async () => {
+    await renderApp();
+    await fireEvent.press(screen.getByRole('button', { name: 'Start puzzles' }));
+    await solveCurrent();
+    const gained = useProgressStore.getState().attempts[0].ratingChange!;
+    expect(gained).toBeGreaterThan(0);
+    expect(screen.getByLabelText(`Rating +${gained}`)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Next puzzle' }));
+    await solveCurrent(true);
+    const lost = useProgressStore.getState().attempts[1].ratingChange!;
+    expect(lost).toBeLessThan(0);
+    expect(screen.getByLabelText(`Rating −${-lost}`)).toBeOnTheScreen();
+    expect(useProgressStore.getState().rating).toMatchObject({
+      value: 550 + gained + lost,
+      best: 550 + gained,
+      rated: 2,
+    });
+  });
+
+  it('leaves the rating alone on a puzzle seen before', async () => {
+    const puzzle = Object.values(puzzleById)[0];
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    useProgressStore.setState({
+      attempts: [
+        {
+          id: 'seen',
+          puzzleId: puzzle.id,
+          independent: false,
+          dateKey: dateKey(yesterday),
+          completedAt: yesterday.toISOString(),
+        },
+      ],
+    });
+    await renderApp();
+    await fireEvent.press(screen.getByRole('button', { name: 'Review 1 puzzle' }));
+    await solveCurrent();
+    expect(useProgressStore.getState().attempts.at(-1)?.ratingChange).toBeUndefined();
+    expect(useProgressStore.getState().rating).toEqual(startingRating(1));
+    expect(screen.queryByLabelText(/^Rating /)).not.toBeOnTheScreen();
+  });
+
+  it('raises the level when the rating crosses into the next band', async () => {
+    useProgressStore.setState({ rating: { value: 695, best: 695, rated: 0 } });
+    await renderApp();
+    await fireEvent.press(screen.getByRole('button', { name: 'Start puzzles' }));
+    const session = useProgressStore.getState().currentSession!;
+    await act(() =>
+      useProgressStore.setState({
+        currentSession: { ...session, puzzleIds: [session.puzzleIds[0]] },
+      }),
+    );
+    await solveCurrent();
+    expect(useProgressStore.getState().level).toBe(2);
+    await fireEvent.press(screen.getByRole('button', { name: 'See results' }));
+    expect(screen.getByText('Puzzle rating')).toBeOnTheScreen();
+    expect(screen.getByText('You moved up to Easy.')).toBeOnTheScreen();
+  });
+
+  it('starts the rating again when the player picks a different level', async () => {
+    useProgressStore.getState().setLevel(4);
+    expect(useProgressStore.getState().rating).toEqual({ value: 1450, best: 1450, rated: 0 });
+    useProgressStore.setState({ rating: { value: 1500, best: 1520, rated: 40 } });
+    useProgressStore.getState().setLevel(4);
+    expect(useProgressStore.getState().rating).toEqual({ value: 1500, best: 1520, rated: 40 });
+    useProgressStore.getState().setLevel(1);
+    expect(useProgressStore.getState().rating).toEqual({ value: 550, best: 1520, rated: 0 });
+  });
+});
+
+it('celebrates the streak once a day after the first finished round', async () => {
+  useProgressStore.setState({ streakShownOn: null });
+  const app = await renderApp();
+  expect(screen.getByLabelText('Practice streak: 0 days')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Start puzzles' }));
+  for (let index = 0; index < 5; index += 1) {
+    const session = useProgressStore.getState().currentSession!;
+    const puzzle = puzzleById[session.puzzleIds[index]];
+    for (let ply = 0; ply < puzzle.moves.length; ply += 2) await move(puzzle.moves[ply]);
+    await fireEvent.press(
+      screen.getByRole('button', { name: index === 4 ? 'See results' : 'Next puzzle' }),
+    );
+  }
+  expect(app.getPathname()).toBe('/streak');
+  expect(screen.getByLabelText('1 day streak')).toBeOnTheScreen();
+  expect(
+    screen.getByText('You started a streak. Play tomorrow to keep it going.'),
+  ).toBeOnTheScreen();
+  expect(useProgressStore.getState().streakShownOn).toBe(dateKey());
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+  expect(app.getPathname()).toBe('/result');
+  await fireEvent.press(screen.getByRole('button', { name: 'More puzzles' }));
+  for (let index = 0; index < 5; index += 1) {
+    const session = useProgressStore.getState().currentSession!;
+    const puzzle = puzzleById[session.puzzleIds[index]];
+    for (let ply = 0; ply < puzzle.moves.length; ply += 2) await move(puzzle.moves[ply]);
+    await fireEvent.press(
+      screen.getByRole('button', { name: index === 4 ? 'See results' : 'Next puzzle' }),
+    );
+  }
+  expect(app.getPathname()).toBe('/result');
+});
+
+it('opens the streak screen from the streak pill on Home without marking a celebration', async () => {
+  useProgressStore.setState({ streakShownOn: null });
+  const app = await renderApp();
+  await fireEvent.press(screen.getByRole('button', { name: 'Practice streak: 0 days' }));
+  expect(app.getPathname()).toBe('/streak');
+  expect(screen.getByLabelText('0 day streak')).toBeOnTheScreen();
+  expect(screen.getByText('Finish a puzzle round or a lesson to start one.')).toBeOnTheScreen();
+  expect(useProgressStore.getState().streakShownOn).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+  expect(app.getPathname()).toBe('/');
 });

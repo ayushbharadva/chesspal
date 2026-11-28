@@ -8,6 +8,7 @@ import { Card } from '@/components/card';
 import { Icon } from '@/components/icon';
 import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
+import { BumpOnRise } from '@/components/motion';
 import { ListRow, Pill, ProgressBar, SectionTitle } from '@/components/ui';
 import { guides } from '@/content';
 import { courseLessons } from '@/content/course';
@@ -16,6 +17,7 @@ import { skillById } from '@/content/skills';
 import { Spacing } from '@/constants/theme';
 import { bestStars, nextCourseLesson, sectionFinished } from '@/course/path';
 import { ROUTE_MAX_SCORE, routeTheme } from '@/daily-route/route';
+import { SHOW_OPENINGS } from '@/constants/features';
 import { lessonTarget } from '@/learning/lesson';
 import { nextLesson } from '@/learning/next-lesson';
 import { practiceDates } from '@/progress/activity';
@@ -24,10 +26,11 @@ import { useLocalDate } from '@/hooks/use-local-date';
 import { activityStreak } from '@/utils/date-key';
 import { getGreeting } from '@/utils/greeting';
 import { reviewQueue } from '@/workout/review';
+import { ROUND_SIZE } from '@/workout/session';
 
 /** What the next opening step asks of the player, as the row's detail and spoken label. */
 const LESSON_STEPS = {
-  resume: { detail: 'Continue where you left off', action: 'Resume lesson' },
+  resume: { detail: 'You left it part-way', action: 'Restart lesson' },
   review: { detail: 'Play it again from memory', action: 'Review lesson' },
   apply: { detail: 'Try the idea in a new position', action: 'Try a new position' },
   learn: { detail: 'Watch the moves, then play them', action: 'Start lesson' },
@@ -44,6 +47,7 @@ export default function HomeScreen() {
   const startLesson = useProgressStore((state) => state.startLesson);
   const start = useProgressStore((state) => state.startPractice);
   const level = useProgressStore((state) => state.level);
+  const rating = useProgressStore((state) => state.rating);
   const routeRuns = useProgressStore((state) => state.routeRuns);
   const course = useProgressStore((state) => state.courseProgress);
   const startCourse = useProgressStore((state) => state.startCourse);
@@ -91,11 +95,19 @@ export default function HomeScreen() {
           <ThemedText type="headline">ChessPal</ThemedText>
         </View>
         <View style={styles.topActions}>
-          <View
-            accessible
-            accessibilityLabel={`Practice streak: ${streak} ${streak === 1 ? 'day' : 'days'}`}>
-            <Pill icon="flame" tone={streak ? 'accent' : 'muted'} label={String(streak)} />
-          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Practice streak: ${streak} ${streak === 1 ? 'day' : 'days'}`}
+            hitSlop={Spacing.two}
+            onPress={() => router.push('/streak')}>
+            <BumpOnRise value={streak}>
+              <Pill
+                icon="flame"
+                tone={streak ? 'accent' : 'muted'}
+                label={`${streak} ${streak === 1 ? 'day' : 'days'}`}
+              />
+            </BumpOnRise>
+          </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Settings"
@@ -111,7 +123,7 @@ export default function HomeScreen() {
 
       {hydrated && learnFirst && nextCourse && (
         <Card variant="hero">
-          <Pill tone="onHero" icon="graduation-cap" label={`Learn · ${nextCourse.unit.title}`} />
+          <Pill tone="onHero" icon="graduation-cap" label={nextCourse.unit.title} />
           <View style={styles.heroText}>
             <ThemedText type="title" themeColor="onHero">
               {nextCourse.lesson.title}
@@ -134,7 +146,7 @@ export default function HomeScreen() {
         <Pill
           tone={learnFirst ? 'accent' : 'onHero'}
           icon="puzzle"
-          label={`Today's puzzles · ${levelName(level)}`}
+          label={rating ? `${levelName(level)} · ${rating.value}` : levelName(level)}
         />
         <View style={styles.heroText}>
           <ThemedText
@@ -145,7 +157,7 @@ export default function HomeScreen() {
               : doneToday
                 ? 'Done for today!'
                 : attempts.length
-                  ? '10 puzzles for today'
+                  ? `${ROUND_SIZE} puzzles for today`
                   : 'Your first puzzles'}
           </ThemedText>
           <ThemedText themeColor={learnFirst ? 'textSecondary' : 'onHeroSecondary'}>
@@ -184,7 +196,7 @@ export default function HomeScreen() {
         <ListRow
           icon="rotate-ccw"
           title={`Review ${reviews} puzzle${reviews === 1 ? '' : 's'}`}
-          detail="Replay earlier puzzles so they stick"
+          detail="Try earlier puzzles again"
           onPress={() => openPractice(true)}
         />
       )}
@@ -223,7 +235,7 @@ export default function HomeScreen() {
         onPress={() => router.push('/daily-route')}
       />
 
-      {hydrated && (
+      {hydrated && SHOW_OPENINGS && (
         <>
           <SectionTitle>Openings</SectionTitle>
           {step && target && lessonStep ? (

@@ -1,6 +1,7 @@
 import { puzzleById, puzzles, type Puzzle } from '@/content';
 import { planRoute, ROUTE_FORKS } from '@/daily-route/route';
 import { clampLevel, SKILL_THEMES, type PuzzleLevel, type SkillTheme } from '@/content/types';
+import { refutationFor } from '@/content/refutations';
 import { checkPuzzleMove } from '@/content/validate';
 import { type Attempt, type PracticeMode, type Session } from '@/progress/types';
 import { dateKey } from '@/utils/date-key';
@@ -8,7 +9,10 @@ import { pickRung } from '@/skills/ladder';
 import { strengthsAndWeaknesses } from '@/skills/themes';
 import { reviewQueue, reviewSchedule } from '@/workout/review';
 
-/** Level offsets for fresh puzzles: a fifth easier, a fifth harder, the rest at level (2/6/2 of ten). */
+/** Puzzles in a practice or review round. Skill rounds and the daily challenge set their own length. */
+export const ROUND_SIZE = 5;
+
+/** Level offsets for fresh puzzles: a fifth easier, a fifth harder, the rest at level (1/3/1 of five). */
 export function levelMix(slots: number) {
   const outer = Math.round(slots / 5);
   return [
@@ -21,7 +25,7 @@ export function levelMix(slots: number) {
 export function selectPuzzles(
   attempts: Attempt[],
   mode: PracticeMode,
-  count = 10,
+  count = ROUND_SIZE,
   localDate = dateKey(),
   level: PuzzleLevel = 1,
 ) {
@@ -122,7 +126,7 @@ export function makeSession(
 ): Session {
   const puzzleIds = skill
     ? (pickRung(skill.theme, skill.level, skill.rung, skill.run) ?? [])
-    : selectPuzzles(attempts, mode, 10, localDate, level);
+    : selectPuzzles(attempts, mode, ROUND_SIZE, localDate, level);
   return {
     id,
     mode,
@@ -136,6 +140,7 @@ export function makeSession(
     usedHelp: false,
     mistakes: 0,
     lastWrong: false,
+    wrongMove: null,
     acceptedFen: null,
     acceptedMove: null,
     results: [],
@@ -176,12 +181,22 @@ export function applyAnswer(session: Session, puzzle: Puzzle, move: string): Ses
   if (
     session.phase !== 'solve' ||
     session.route?.choosing ||
+    session.wrongMove ||
     session.puzzleIds[session.index] !== puzzle.id
   )
     return session;
   const result = checkPuzzleMove(puzzle, session.ply, move);
   if (!result.fen) return session;
-  if (!result.correct) return { ...session, mistakes: session.mistakes + 1, lastWrong: true };
+  if (!result.correct) {
+    // Keep the move on the board for the stored reply; without one, just say try again.
+    const refuted = refutationFor(puzzle.id, session.ply, move) !== undefined;
+    return {
+      ...session,
+      mistakes: session.mistakes + 1,
+      lastWrong: !refuted,
+      wrongMove: refuted ? move : null,
+    };
+  }
   if (result.complete)
     return {
       ...session,
@@ -203,6 +218,29 @@ export function attemptFor(session: Session, puzzleId: string, now: Date): Attem
   };
 }
 
+/**
+ * Starts the current puzzle again from its first move: Reset after a wrong move, or leaving a round
+ * part-way. Mistakes and help stay, so starting over never turns a helped solve into one without help.
+ */
+export function restartPuzzle(session: Session): Session {
+  if (session.phase !== 'solve' && session.phase !== 'replay') return session;
+  // Show answer counts as help, so a replay starts over as a replay.
+  const hintsShown = session.phase === 'replay' ? 3 : 0;
+  if (
+    session.ply === 0 &&
+    session.hintsShown === hintsShown &&
+    !session.lastWrong &&
+    !session.wrongMove
+  )
+    return session;
+  return { ...session, ply: 0, hintsShown, lastWrong: false, wrongMove: null };
+}
+
+/** Back one move: takes the wrong move back so the player can try again from the same position. */
+export function undoWrongMove(session: Session): Session {
+  return session.wrongMove ? { ...session, wrongMove: null } : session;
+}
+
 export function nextPuzzle(session: Session): Session {
   if (session.phase !== 'feedback') return session;
   const index = session.index + 1;
@@ -215,6 +253,7 @@ export function nextPuzzle(session: Session): Session {
     usedHelp: false,
     mistakes: 0,
     lastWrong: false,
+    wrongMove: null,
     acceptedFen: null,
     acceptedMove: null,
     ...(session.route

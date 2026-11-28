@@ -8,19 +8,20 @@ beforeEach(async () => {
   await flushProgressWrites();
   await AsyncStorage.clear();
 });
-it('round-trips an interrupted session', async () => {
+it('starts an interrupted puzzle over on reload, keeping the round and its help', async () => {
+  const round = makeSession('resume', 'daily', '2026-10-13', []);
   const state = {
     ...emptyProgress(),
-    currentSession: {
-      ...makeSession('resume', 'daily', '2026-10-13', []),
-      usedHelp: true,
-      hintsShown: 1,
-    },
+    currentSession: { ...round, usedHelp: true, mistakes: 1, hintsShown: 1, lastWrong: true },
   };
   const raw = JSON.stringify({ state, version: 1 });
+  const restarted = {
+    ...state,
+    currentSession: { ...state.currentSession, hintsShown: 0, lastWrong: false },
+  };
   await progressStorage.setItem(PROGRESS_KEY, raw);
-  expect(await progressStorage.getItem(PROGRESS_KEY)).toBe(raw);
-  expect(decodeProgress(raw).state).toEqual(state);
+  expect(decodeProgress(raw).state).toEqual(restarted);
+  expect(JSON.parse((await progressStorage.getItem(PROGRESS_KEY))!).state).toEqual(restarted);
 });
 it('backs up corruption and rejects impossible saved positions', async () => {
   await AsyncStorage.setItem(PROGRESS_KEY, '{broken');
@@ -230,4 +231,30 @@ it('rejects malformed levels, skill progress, vision scores and skill sessions',
       currentSession: { ...makeSession('d', 'daily', '2026-10-13', []), skill },
     }),
   ).toBe(false);
+});
+it('starts saves from before ratings at the middle of their level and checks saved ratings', () => {
+  const { rating: _rating, ...older } = { ...emptyProgress(), level: 3 as const };
+  expect(decodeProgress(JSON.stringify({ state: older, version: 1 })).state.rating).toEqual({
+    value: 1150,
+    best: 1150,
+    rated: 0,
+  });
+  const { rating: _none, ...unwelcomed } = emptyProgress();
+  expect(decodeProgress(JSON.stringify({ state: unwelcomed, version: 1 })).state.rating).toBeNull();
+  const rating = { value: 912, best: 940, rated: 31 };
+  expect(validProgress({ ...emptyProgress(), level: 2, rating })).toBe(true);
+  expect(validProgress({ ...emptyProgress(), rating: { ...rating, value: -5 } })).toBe(false);
+  const attempt = {
+    id: 'a',
+    puzzleId: 'p',
+    independent: false,
+    dateKey: '2026-11-18',
+    completedAt: '2026-11-18T10:00:00.000Z',
+  };
+  expect(validProgress({ ...emptyProgress(), attempts: [{ ...attempt, ratingChange: -12 }] })).toBe(
+    true,
+  );
+  expect(validProgress({ ...emptyProgress(), attempts: [{ ...attempt, ratingChange: 1.5 }] })).toBe(
+    false,
+  );
 });
