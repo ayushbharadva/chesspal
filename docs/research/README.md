@@ -28,7 +28,7 @@ For each investigation, record:
 2. Source locations or REA Evidence IDs supporting the answer.
 3. Which findings are observed syntax, inferred behavior, documented product features or hypotheses.
 4. Coverage limits, unresolved questions and license/provenance facts.
-5. An independently written RookieReps change and an observable acceptance check.
+5. An independently written ChessPal change and an observable acceptance check.
 
 Keep raw artifacts/evidence in ignored `.research/`; commit concise reports and original code.
 Do not put tool dependencies, copied app bundles or competitor lesson material in the mobile bundle.
@@ -36,5 +36,6 @@ An Android/Flutter target needs its own artifact-specific plan; JADX inspection 
 Flutter app's original Dart learning logic.
 
 First investigation: [chess learning references and product direction](2026-10-21-chess-learning.md).
+Second investigation: [Every Day Chess and Lichess mechanics and feature plan](2026-10-28-everydaychess-lichess.md).
 Tool documentation: [REA](https://github.com/morluto/rea) and its
 [investigation workflow](https://github.com/morluto/rea/blob/f801b2fbfd28f4e3713adefddc7bd73db44c284c/.agents/skills/reverse-engineer-anything/SKILL.md).

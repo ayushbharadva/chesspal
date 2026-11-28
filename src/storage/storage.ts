@@ -3,7 +3,7 @@ import { type StateStorage } from 'zustand/middleware';
 
 import { decodeProgress } from '@/storage/schema';
 
-export const PROGRESS_KEY = 'rookiereps-progress';
+export const PROGRESS_KEY = 'chesspal-progress';
 let writeQueue = Promise.resolve();
 let onStorageIssue: () => void = () => undefined;
 export function flushProgressWrites() {
@@ -20,8 +20,9 @@ export const progressStorage: StateStorage = {
       const raw = await AsyncStorage.getItem(key);
       if (!raw) return null;
       try {
-        const decoded = decodeProgress(raw);
-        return JSON.parse(raw).state.lessonProgress !== undefined ? raw : JSON.stringify(decoded);
+        // Older saves lack later fields or use older shapes; return the upgraded copy if it differs.
+        const decoded = JSON.stringify(decodeProgress(raw));
+        return decoded === JSON.stringify(JSON.parse(raw)) ? raw : decoded;
       } catch {
         await AsyncStorage.setItem(`${key}-backup`, raw);
         onStorageIssue();

@@ -1,12 +1,21 @@
+import { type CourseResult } from '@/course/path';
+import { type RouteRun } from '@/daily-route/route';
+import { type PuzzleLevel, type SkillTheme } from '@/content/types';
+import { type Rung, type SkillProgressByLevel } from '@/skills/ladder';
+import { emptyVisionScores, type VisionScores } from '@/vision/coordinates';
+import { type PuzzleRating } from '@/workout/rating';
+
 export interface Attempt {
   id: string;
   puzzleId: string;
   independent: boolean;
   dateKey: string;
   completedAt: string;
+  /** How much this attempt moved the puzzle rating; only first tries are rated. */
+  ratingChange?: number;
 }
 
-export type PracticeMode = 'daily' | 'extra' | 'review';
+export type PracticeMode = 'daily' | 'extra' | 'review' | 'skill' | 'route';
 
 export interface Session {
   id: string;
@@ -19,10 +28,17 @@ export interface Session {
   hintsShown: number;
   usedHelp: boolean;
   mistakes: number;
+  /** A wrong move with no stored reply: say try again. */
   lastWrong: boolean;
+  /** A wrong move on the board with the opponent's stored reply, until Back one move or Reset. */
+  wrongMove: string | null;
   acceptedFen: string | null;
   acceptedMove: string | null;
   results: Attempt[];
+  /** Present on skill ladder runs: the theme, rung, run number and level that seeded the puzzles. */
+  skill?: { theme: SkillTheme; rung: Rung; run: number; level: PuzzleLevel };
+  /** Present on daily routes: the harder puzzles on offer and the forks already taken. */
+  route?: { theme: SkillTheme; steepIds: string[]; taken: number[]; choosing: boolean };
 }
 
 export interface GuideProgress {
@@ -73,12 +89,52 @@ export function emptyLessonProgress(): LessonProgress {
   return { attempts: [], sessions: {}, selected: {}, viewed: {} };
 }
 
+/** The Learn lesson being played: the step reached and slips so far. */
+export interface CourseRun {
+  lessonId: string;
+  /** Equal to the lesson's step count once every step is done. */
+  step: number;
+  slips: number;
+}
+export interface CourseProgress {
+  results: CourseResult[];
+  current: CourseRun | null;
+}
+export function emptyCourseProgress(): CourseProgress {
+  return { results: [], current: null };
+}
+
+export type Appearance = 'system' | 'light' | 'dark';
+/** Piece designs the player can choose in Settings; the artwork is in src/components/board. */
+export const PIECE_SETS = ['classic', 'modern', 'wood'] as const;
+export type PieceSetId = (typeof PIECE_SETS)[number];
+export interface Settings {
+  appearance: Appearance;
+  haptics: boolean;
+  sounds: boolean;
+  pieceSet: PieceSetId;
+}
+export function defaultSettings(): Settings {
+  return { appearance: 'system', haptics: true, sounds: true, pieceSet: 'classic' };
+}
+
 export interface SavedProgress {
   attempts: Attempt[];
   completions: Completion[];
   currentSession: Session | null;
   guideProgress: Record<string, GuideProgress>;
   lessonProgress: LessonProgress;
+  /** Chosen once by the player, then follows the rating; null until then. */
+  level: PuzzleLevel | null;
+  /** Starts from the chosen level; null until a level is chosen. */
+  rating: PuzzleRating | null;
+  skillProgress: SkillProgressByLevel;
+  visionScores: VisionScores;
+  routeRuns: RouteRun[];
+  courseProgress: CourseProgress;
+  settings: Settings;
+  /** The last day the streak screen was shown, so it opens once a day. */
+  streakShownOn: string | null;
 }
 
 export function emptyProgress(): SavedProgress {
@@ -88,5 +144,13 @@ export function emptyProgress(): SavedProgress {
     currentSession: null,
     guideProgress: {},
     lessonProgress: emptyLessonProgress(),
+    level: null,
+    rating: null,
+    skillProgress: {},
+    visionScores: emptyVisionScores(),
+    routeRuns: [],
+    courseProgress: emptyCourseProgress(),
+    settings: defaultSettings(),
+    streakShownOn: null,
   };
 }
