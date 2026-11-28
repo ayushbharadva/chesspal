@@ -1,5 +1,7 @@
 # ChessPal
 
+[![CI](https://github.com/ayushbharadva/chesspal/actions/workflows/ci.yml/badge.svg)](https://github.com/ayushbharadva/chesspal/actions/workflows/ci.yml)
+
 Offline chess practice and opening guides for beginners who already know the rules. Formerly Rookie Reps ([why the name changed](docs/decisions/0002-chesspal-name.md)).
 
 **Status (November 2026):** the features below are built and covered by automated tests, and local iOS builds run on an iPhone. Not yet done: the Android device checklist ([checklist](docs/DEVICE-TESTING.md)), a signed build and the Google Play release.
