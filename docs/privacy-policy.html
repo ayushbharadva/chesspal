@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ChessPal Privacy Policy</title>
+    <meta
+      name="description"
+      content="ChessPal collects no personal data. No accounts, ads, analytics or tracking. Progress stays on your device." />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap"
+      rel="stylesheet" />
+    <style>
+      :root {
+        --bg: #f6f3ec;
+        --surface: #ffffff;
+        --surface-muted: #eee9df;
+        --border: #e4dccd;
+        --text: #17181c;
+        --text-secondary: #5c574e;
+        --accent: #8a5f0e;
+        --accent-surface: #f4e9d3;
+        --hero: #1b1d24;
+        --hero-end: #2b2f3b;
+        --on-hero: #f8f5ee;
+        --on-hero-secondary: #b8b2a5;
+        --hero-accent: #e2b65e;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0e0f13;
+          --surface: #17191f;
+          --surface-muted: #21242b;
+          --border: #2b2e36;
+          --text: #f2eee6;
+          --text-secondary: #a7a296;
+          --accent: #e2b65e;
+          --accent-surface: #2a2417;
+          --hero: #1e2129;
+          --hero-end: #2a2618;
+          --on-hero: #f2eee6;
+          --on-hero-secondary: #aba699;
+          --hero-accent: #e2b65e;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        -webkit-text-size-adjust: 100%;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          16px/1.65 'Inter',
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+      }
+      .page {
+        max-width: 680px;
+        margin: 0 auto;
+        padding: 24px 16px 48px;
+      }
+      .hero {
+        background: linear-gradient(135deg, var(--hero), var(--hero-end));
+        color: var(--on-hero);
+        border-radius: 24px;
+        padding: 28px 24px;
+        display: flex;
+        gap: 18px;
+        align-items: center;
+      }
+      .hero svg {
+        flex: none;
+        width: 64px;
+        height: 64px;
+        border-radius: 16px;
+        box-shadow: 0 0 0 1px #ffffff1f;
+      }
+      .eyebrow {
+        margin: 0;
+        color: var(--hero-accent);
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      h1,
+      h2 {
+        font-family: 'Fraunces', Georgia, serif;
+        font-weight: 700;
+        line-height: 1.2;
+        margin: 0;
+      }
+      h1 {
+        font-size: 30px;
+        margin-top: 2px;
+      }
+      .date {
+        margin: 4px 0 0;
+        color: var(--on-hero-secondary);
+        font-size: 14px;
+      }
+      .intro {
+        margin: 24px 4px 0;
+        color: var(--text-secondary);
+      }
+      .summary {
+        margin-top: 20px;
+        background: var(--accent-surface);
+        border: 1px solid var(--border);
+        border-left: 4px solid var(--accent);
+        border-radius: 16px;
+        padding: 18px 20px;
+      }
+      .summary h2 {
+        font-size: 20px;
+        color: var(--accent);
+      }
+      .summary p {
+        margin: 8px 0 0;
+        font-weight: 500;
+      }
+      section {
+        margin-top: 16px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 18px 20px;
+      }
+      section h2 {
+        font-size: 20px;
+        font-weight: 600;
+      }
+      section p {
+        margin: 8px 0 0;
+      }
+      ul.perms {
+        list-style: none;
+        margin: 12px 0 0;
+        padding: 0;
+        display: grid;
+        gap: 10px;
+      }
+      ul.perms li {
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+      }
+      ul.perms svg {
+        flex: none;
+        width: 32px;
+        height: 32px;
+        padding: 7px;
+        border-radius: 10px;
+        background: var(--surface-muted);
+        color: var(--accent);
+      }
+      ul.perms strong {
+        font-weight: 600;
+      }
+      a {
+        color: var(--accent);
+        font-weight: 600;
+        text-underline-offset: 3px;
+        overflow-wrap: anywhere;
+      }
+      footer {
+        margin-top: 28px;
+        text-align: center;
+        color: var(--text-secondary);
+        font-size: 14px;
+      }
+      @media (max-width: 420px) {
+        .hero {
+          padding: 22px 18px;
+          gap: 14px;
+        }
+        .hero svg {
+          width: 52px;
+          height: 52px;
+          border-radius: 13px;
+        }
+        h1 {
+          font-size: 25px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <header class="hero">
+        <svg viewBox="0 0 1024 1024" role="img" aria-label="ChessPal icon">
+          <defs>
+            <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#1B1D24" />
+              <stop offset="1" stop-color="#2B2F3B" />
+            </linearGradient>
+          </defs>
+          <rect width="1024" height="1024" fill="url(#g)" />
+          <path
+            d="M137.8 605.9c8-43 28.9-151 43.3-212v-40l.5-1.6c13.9-41.9 33.6-85.5 44.1-109l2.6-5.7c-11.9-19-15.2-45.7-18.4-69.4-1.3-9.9-2.5-19.3-4.2-27.3l-2.9-13.7 14 .8a106.4 106.4 0 0 1 83.6 51.9c-5.9-21.6-.9-49.4 14.4-72.1l5.8-8.7 9.4 4.8a81 81 0 0 1 42.6 68.7c10.7-1.1 21.2-1.6 31.1-1.6 16.7 0 32 1.5 45.3 4.5 53 12 139.4 55 200.9 99.9l4.4 3.2v428.3H334.8L350 689c66.7-78.1 102.1-153 102.1-216.9 0-22-3.9-43.7-11.1-63.5 1.4 21.1-1 41.3-7.5 59.1-12.6 34.9-49.1 55.3-70.8 64.7a508.8 508.8 0 0 0-61.3 74l-25.9 67.4-139.1-59.3z"
+            fill="#E2B65E"
+            transform="translate(120.77 116.61) scale(0.9885)" />
+          <path
+            d="M177.4 578.1c19.4-10.9 33.9 3.8 22.4 25.2zm51.6-217c-6.9 9.5-.6 29.3 6 34.5a50 50 0 0 0 18.6-8l21.5-24.9-4.5-3.7c-8.7-.1-30.7-.1-41.6 2.1m90.8-160.8.6-2.9c31.1-5.1 73-6 97.3-6 45.7 0 148 58.8 209.5 104.1v55.1c-45-43.5-141.2-118.8-196.3-135.8a335.3 335.3 0 0 0-111.1-14.5"
+            fill="#1B1D24"
+            transform="translate(120.77 116.61) scale(0.9885)" />
+        </svg>
+        <div>
+          <p class="eyebrow">ChessPal</p>
+          <h1>Privacy Policy</h1>
+          <p class="date">Effective date: 29 November 2026</p>
+        </div>
+      </header>
+
+      <p class="intro">
+        ChessPal is a chess practice app made by Ayush Bharadva. This policy explains what happens
+        to your information when you use it.
+      </p>
+
+      <div class="summary">
+        <h2>The short version</h2>
+        <p>
+          ChessPal does not collect, store on a server, share or sell any personal data. There are
+          no accounts, ads, analytics or tracking.
+        </p>
+      </div>
+
+      <section>
+        <h2>What stays on your phone</h2>
+        <p>
+          Your progress (puzzles solved, lesson stars, review schedule, streak, settings such as
+          sound, theme and piece set) is saved only in the app's storage on your device. It is never
+          sent to us or anyone else.
+        </p>
+        <p>To delete it, uninstall ChessPal or clear the app's storage in your phone's settings.</p>
+      </section>
+
+      <section>
+        <h2>Internet and links</h2>
+        <p>
+          ChessPal works fully offline. Some lessons include a link to an outside website (such as
+          chess.com) that opens in your browser only if you tap it. That website's own privacy
+          policy applies there.
+        </p>
+      </section>
+
+      <section>
+        <h2>Permissions</h2>
+        <ul class="perms">
+          <li>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true">
+              <path d="m2 8 2 2-2 2 2 2-2 2" />
+              <path d="m22 8-2 2 2 2-2 2 2 2" />
+              <rect width="8" height="14" x="8" y="5" rx="1" />
+            </svg>
+            <span
+              ><strong>Vibration:</strong> for optional move feedback, which you can turn off in
+              Settings.</span
+            >
+          </li>
+          <li>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true">
+              <path
+                d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" />
+              <path d="M16 9a5 5 0 0 1 0 6" />
+              <path d="M19.364 18.364a9 9 0 0 0 0-12.728" />
+            </svg>
+            <span
+              ><strong>Audio settings:</strong> to play move sounds without stopping music from
+              other apps.</span
+            >
+          </li>
+          <li>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+              <path d="M2 12h20" />
+            </svg>
+            <span><strong>Internet:</strong> only used if you open an outside link.</span>
+          </li>
+        </ul>
+        <p>ChessPal does not access your camera, microphone, location, contacts or files.</p>
+      </section>
+
+      <section>
+        <h2>Children</h2>
+        <p>ChessPal does not collect personal information from anyone, including children.</p>
+      </section>
+
+      <section>
+        <h2>Changes</h2>
+        <p>
+          If this policy changes, the new version will be posted at this address with a new
+          effective date.
+        </p>
+      </section>
+
+      <section>
+        <h2>Contact</h2>
+        <p>
+          Questions: <a href="mailto:aayush.bharadva25@gmail.com">aayush.bharadva25@gmail.com</a>
+        </p>
+      </section>
+    </main>
+  </body>
+</html>
