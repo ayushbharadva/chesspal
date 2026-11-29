@@ -10,6 +10,7 @@ Date: 2026-10-28. Status: accepted.
 
 - The app is called **ChessPal**: "chess" plus "pal", a friend that helps you practise. It keeps the friendly meaning of "mate" and names the subject directly.
 - Identifiers follow the name: Expo slug and URL scheme `chesspal`, Android package and iOS bundle identifier `com.ayushbharadva.chesspal`, progress storage key `chesspal-progress`.
+  The app ID was later changed to `com.ayushbharadva.chess` ([decision 0014](0014-app-id.md)).
 
 ## Consequences
 

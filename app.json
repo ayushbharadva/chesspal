@@ -8,10 +8,10 @@
     "scheme": "chesspal",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "bundleIdentifier": "com.ayushbharadva.chesspal"
+      "bundleIdentifier": "com.ayushbharadva.chess"
     },
     "android": {
-      "package": "com.ayushbharadva.chesspal",
+      "package": "com.ayushbharadva.chess",
       "adaptiveIcon": {
         "backgroundColor": "#1B1D24",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
