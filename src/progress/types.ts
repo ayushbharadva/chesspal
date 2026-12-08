@@ -111,14 +111,27 @@ export type Appearance = 'system' | 'light' | 'dark';
 /** Piece designs the player can choose in Settings; the artwork is in src/components/board. */
 export const PIECE_SETS = ['classic', 'modern', 'wood'] as const;
 export type PieceSetId = (typeof PIECE_SETS)[number];
+/** A once-a-day nudge at the player's local time, sent only on days without practice. */
+export interface ReminderSetting {
+  enabled: boolean;
+  hour: number;
+  minute: number;
+}
 export interface Settings {
   appearance: Appearance;
   haptics: boolean;
   sounds: boolean;
   pieceSet: PieceSetId;
+  reminder: ReminderSetting;
 }
 export function defaultSettings(): Settings {
-  return { appearance: 'system', haptics: true, sounds: true, pieceSet: 'classic' };
+  return {
+    appearance: 'system',
+    haptics: true,
+    sounds: true,
+    pieceSet: 'classic',
+    reminder: { enabled: false, hour: 19, minute: 0 },
+  };
 }
 
 export interface SavedProgress {

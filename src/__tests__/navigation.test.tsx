@@ -846,6 +846,7 @@ describe('settings', () => {
       haptics: false,
       sounds: false,
       pieceSet: 'modern',
+      reminder: { enabled: false, hour: 19, minute: 0 },
     });
   });
 
