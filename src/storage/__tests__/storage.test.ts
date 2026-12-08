@@ -48,6 +48,7 @@ it('loads older saves with route and settings defaults', () => {
     haptics: true,
     sounds: true,
     pieceSet: 'classic',
+    reminder: { enabled: false, hour: 19, minute: 0 },
   });
 });
 it('keeps settings saved before sounds and piece sets existed, with both defaults', () => {
@@ -58,6 +59,7 @@ it('keeps settings saved before sounds and piece sets existed, with both default
     haptics: false,
     sounds: true,
     pieceSet: 'classic',
+    reminder: { enabled: false, hour: 19, minute: 0 },
   });
   expect(validProgress({ ...state, settings: { ...state.settings, pieceSet: 'wood' } })).toBe(true);
   expect(validProgress({ ...state, settings: { ...state.settings, pieceSet: 'neon' } })).toBe(
@@ -69,6 +71,24 @@ it('keeps settings saved before sounds and piece sets existed, with both default
       settings: { appearance: 'dark', haptics: false, sounds: 'loud' },
     }),
   ).toBe(false);
+});
+it('keeps a saved reminder and rejects an impossible time', () => {
+  const settings = {
+    ...emptyProgress().settings,
+    reminder: { enabled: true, hour: 7, minute: 30 },
+  };
+  const decoded = decodeProgress(
+    JSON.stringify({ state: { ...emptyProgress(), settings }, version: 1 }),
+  );
+  expect(decoded.state.settings.reminder).toEqual({ enabled: true, hour: 7, minute: 30 });
+  for (const reminder of [
+    { enabled: true, hour: 24, minute: 0 },
+    { enabled: true, hour: 7, minute: 60 },
+    { enabled: true, hour: 7.5, minute: 0 },
+    { enabled: 'yes', hour: 7, minute: 0 },
+  ]) {
+    expect(validProgress({ ...emptyProgress(), settings: { ...settings, reminder } })).toBe(false);
+  }
 });
 it('round-trips a route session and rejects impossible route data', () => {
   const route = makeRouteSession('route-a', '2026-10-13', [], 1);

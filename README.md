@@ -26,6 +26,7 @@ Offline chess practice and opening guides for beginners who already know the rul
 - **Daily challenge:** five themed puzzles a day; twice you pick a normal or a hard puzzle, scored against your own usual score.
 - **Sound effects:** quiet wooden sounds for moves, captures, checks and checkmates, plus soft tones for solves and mistakes.
 - **Settings:** light, dark or system appearance, three piece sets (Classic, Modern, Wood), and optional haptic feedback and sound effects.
+- **Daily reminder:** an optional nudge at a time you pick, only on days you haven't practised; scheduled on your phone, nothing is sent anywhere.
 - **Simple navigation:** a short welcome and level question on first launch, then five bottom tabs (Home, Learn, Puzzles, Play, Progress; Openings is hidden for now) with plain wording throughout ([decision 0007](docs/decisions/0007-first-run-tabs-plain-words.md)).
 - No account, server, subscription or internet connection needed for learning. Opening references open in your browser.
 

@@ -302,7 +302,16 @@ function settings(value: unknown) {
     ['system', 'light', 'dark'].includes(String(value.appearance)) &&
     typeof value.haptics === 'boolean' &&
     (value.sounds === undefined || typeof value.sounds === 'boolean') &&
-    (value.pieceSet === undefined || PIECE_SETS.some((set) => set === value.pieceSet))
+    (value.pieceSet === undefined || PIECE_SETS.some((set) => set === value.pieceSet)) &&
+    (value.reminder === undefined || reminder(value.reminder))
+  );
+}
+function reminder(value: unknown) {
+  return (
+    record(value) &&
+    typeof value.enabled === 'boolean' &&
+    integer(value.hour, 23) &&
+    integer(value.minute, 59)
   );
 }
 function routeState(value: unknown) {
