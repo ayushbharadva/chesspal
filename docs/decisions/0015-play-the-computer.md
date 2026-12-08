@@ -1,4 +1,4 @@
-# 0014: Play a full game against the computer
+# 0015: Play a full game against the computer
 
 Date: 2026-12-08. Status: accepted; speed on a real Android phone still to be checked.
 
