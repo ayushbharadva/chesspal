@@ -29,7 +29,7 @@ Current scope: [docs/MVP.md](docs/MVP.md). Puzzle sources and engine checks: [do
 
 ## Run locally
 
-Use Node 22.13 or newer (see `.nvmrc`) and an Android emulator or a phone with a matching Expo Go version.
+Use Node 24 or newer (see `.nvmrc`) and an Android emulator or a phone with a matching Expo Go version.
 
 ```bash
 npm ci

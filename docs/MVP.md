@@ -37,7 +37,7 @@ The six added branches also use the pinned official Lichess opening dataset. Six
 
 ## Verify and run
 
-Use Node 22.13+ or Node 24+. Run `npm ci`, `npm run check`, then `npm start` and open in Expo Go. `eas.json` provides preview APK and production AAB profiles; use `npx eas-cli@latest build --platform android --profile preview` after account/project setup.
+Use Node 24+ (see `.nvmrc`). Run `npm ci`, `npm run check`, then `npm start` and open in Expo Go. `eas.json` provides preview APK and production AAB profiles; use `npx eas-cli@latest build --platform android --profile preview` after account/project setup.
 
 Shareable race codes, placement tests, broader course libraries, game imports, multiplayer, accounts, subscriptions and AI coaching are outside this release. Add features after testing the two learning loops with users.
 

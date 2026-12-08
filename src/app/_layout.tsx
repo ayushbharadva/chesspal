@@ -71,6 +71,7 @@ export default function RootLayout() {
         <Stack.Screen name="vision" options={{ title: 'Square trainer' }} />
         <Stack.Screen name="daily-route" options={{ title: 'Daily challenge' }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+        <Stack.Screen name="engine-check" options={{ title: 'Engine speed check' }} />
         <Stack.Screen name="streak" options={{ headerShown: false, animation: 'fade' }} />
       </Stack>
       {storageIssue && (

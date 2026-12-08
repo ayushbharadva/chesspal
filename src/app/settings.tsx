@@ -88,6 +88,14 @@ export default function SettingsScreen() {
         detail={levelName(level)}
         onPress={() => router.push('/level')}
       />
+      {__DEV__ && (
+        <ListRow
+          icon="target"
+          title="Engine speed check"
+          detail="Development only"
+          onPress={() => router.push('/engine-check')}
+        />
+      )}
       <ThemedText type="small" themeColor="textSecondary">
         Your progress stays on this phone. No account needed.
       </ThemedText>

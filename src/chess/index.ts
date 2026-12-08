@@ -113,6 +113,44 @@ export function drawReason(fen: string) {
   return null;
 }
 
+export type GameEndReason = 'checkmate' | 'stalemate' | 'material' | 'fifty' | 'repetition';
+
+export interface GameStatus {
+  fen: string;
+  turn: ChessColor;
+  /** Null while the game goes on. */
+  reason: GameEndReason | null;
+  /** Only a checkmate has a winner. */
+  winner: ChessColor | null;
+}
+
+/** A full game from the starting position: where it stands and, once it is over, why and who won. */
+export function gameStatus(moves: readonly string[]): GameStatus {
+  const game = new Chess();
+  for (const move of moves) {
+    if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(move)) throw new Error('Invalid move format');
+    game.move({ from: move.slice(0, 2), to: move.slice(2, 4), promotion: move[4] });
+  }
+  const reason: GameEndReason | null = game.isCheckmate()
+    ? 'checkmate'
+    : game.isStalemate()
+      ? 'stalemate'
+      : game.isInsufficientMaterial()
+        ? 'material'
+        : game.isThreefoldRepetition()
+          ? 'repetition'
+          : game.isDrawByFiftyMoves()
+            ? 'fifty'
+            : null;
+  const turn = game.turn() as ChessColor;
+  return {
+    fen: game.fen(),
+    turn,
+    reason,
+    winner: reason === 'checkmate' ? (turn === 'w' ? 'b' : 'w') : null,
+  };
+}
+
 export function positionAfter(fen: string, moves: readonly string[], count = moves.length) {
   if (!Number.isInteger(count) || count < 0 || count > moves.length)
     throw new Error('Invalid line position');
