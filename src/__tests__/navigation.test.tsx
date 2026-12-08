@@ -18,6 +18,7 @@ import {
   restartLesson,
 } from '@/learning/lesson';
 import { describeMove, INITIAL_POSITION, legalMoves, playMove, readPosition } from '@/chess';
+import * as engine from '@/chess/engine';
 import { checkPuzzleMove } from '@/content/validate';
 import { pickPuzzle } from '@/sprint/sprint';
 import { useColorSchemeName } from '@/hooks/use-theme';
@@ -1226,6 +1227,80 @@ describe('play the computer', () => {
     await act(() => finishSectionOne());
     await fireEvent.press(screen.getByRole('button', { name: 'Play the computer' }));
     expect(app.getPathname()).toBe('/play');
+  });
+});
+
+describe('finish the win', () => {
+  it('opens a won position from the Play tab, resigns it and tries again', async () => {
+    const app = await renderApp();
+    await fireEvent.press(screen.getByRole('button', { name: /^Play, tab/ }));
+    expect(screen.getByText('Win from a winning position')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Finish the win' }));
+    expect(app.getPathname()).toBe('/finish-the-win');
+    expect(
+      screen.getByText("You're winning. Finish it against the strongest computer."),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('Extra queen')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Queen against pawns' }));
+    expect(app.getPathname()).toBe('/game');
+    expect(screen.getByText('Finish the win · you play White')).toBeOnTheScreen();
+    expect(screen.getByText('Win their pawns, then bring your king up to help.')).toBeOnTheScreen();
+    // Check on the back rank: the strongest computer replies from the position, not the start.
+    await move('d1d8');
+    expect(screen.getByText('Thinking…')).toBeOnTheScreen();
+    await replyPause();
+    expect(screen.getByText('Your move.')).toBeOnTheScreen();
+    expect(screen.getByTestId('square-g7')).toHaveProp('accessibilityLabel', 'g7, black king');
+    await fireEvent.press(screen.getByRole('button', { name: 'Resign' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Resign' }));
+    expect(screen.getByText('Not yet')).toBeOnTheScreen();
+    expect(screen.getByText('You resigned.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Review game' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(screen.getByText('Your move.')).toBeOnTheScreen();
+    expect(screen.getByTestId('square-d1')).toHaveProp('accessibilityLabel', 'd1, white queen');
+    expect(useProgressStore.getState().positionWins).toEqual([]);
+    expect(useProgressStore.getState().gameResults).toEqual([]);
+  });
+
+  it('ticks a position finished with checkmate and counts it on the Play tab', async () => {
+    // Fixed computer replies let White mate in three: Rb6, Rxh6, Rd8#.
+    const reply = jest
+      .spyOn(engine, 'computerMove')
+      .mockReturnValueOnce('a2a1')
+      .mockReturnValueOnce('a1a2');
+    try {
+      const app = await renderApp('/play');
+      await fireEvent.press(screen.getByRole('button', { name: 'Finish the win' }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Two rooks against a rook' }));
+      await move('b1b6');
+      await replyPause();
+      await move('b6h6');
+      await replyPause();
+      await move('d1d8');
+      expect(screen.getByText('You won!')).toBeOnTheScreen();
+      expect(screen.getByText('Checkmate. Well played.')).toBeOnTheScreen();
+      expect(reply).toHaveBeenCalledTimes(2);
+      expect(useProgressStore.getState().positionWins).toEqual([
+        expect.objectContaining({ positionId: 'two-rooks-against-rook' }),
+      ]);
+      expect(useProgressStore.getState().gameResults).toEqual([]);
+      await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+      expect(app.getPathname()).toBe('/finish-the-win');
+      expect(
+        screen.getByRole('button', { name: 'Two rooks against a rook, won' }),
+      ).toBeOnTheScreen();
+      await act(() => router.back());
+      expect(app.getPathname()).toBe('/play');
+      expect(screen.getByText('1 of 20 won')).toBeOnTheScreen();
+    } finally {
+      reply.mockRestore();
+    }
+  });
+
+  it('shows a message for a position that does not exist', async () => {
+    await renderApp('/game?position=missing');
+    expect(screen.getByText('Position not found.')).toBeOnTheScreen();
   });
 });
 

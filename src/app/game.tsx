@@ -12,7 +12,8 @@ import { GameReview } from '@/components/play/game-review';
 import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
 import { levelName } from '@/content/levels';
-import { clampLevel } from '@/content/types';
+import { clampLevel, type WonPosition } from '@/content/types';
+import { wonPositionById } from '@/content/won-positions';
 import { Spacing } from '@/constants/theme';
 import { useHaptics } from '@/hooks/use-haptics';
 import { useMotionEnabled } from '@/hooks/use-motion';
@@ -24,7 +25,9 @@ import {
   type GameEnd,
   isPlayerTurn,
   newGame,
+  newPositionGame,
   playComputerMove,
+  type PlayGame,
   playerMoveCount,
   playPlayerMove,
   resign,
@@ -47,11 +50,26 @@ function ending(reason: GameEnd, outcome: GameOutcome) {
   return outcome === 'win' ? 'Checkmate. Well played.' : 'The computer checkmated you.';
 }
 
+/** A game against the computer: from the start, or from a won position when `position` is given. */
 export default function GameScreen() {
-  const params = useLocalSearchParams<{ strength?: string; color?: string }>();
+  const params = useLocalSearchParams<{ strength?: string; color?: string; position?: string }>();
   const strength = clampLevel(Number(params.strength) || 1);
   const color: ColorChoice = params.color === 'b' || params.color === 'random' ? params.color : 'w';
-  const [game, setGame] = useState(() => newGame(strength, color));
+  if (!params.position) return <GameBoard start={() => newGame(strength, color)} />;
+  const position = wonPositionById[params.position];
+  if (!position) {
+    return (
+      <Screen>
+        <ThemedText>Position not found.</ThemedText>
+        <Button variant="secondary" label="Done" onPress={() => router.back()} />
+      </Screen>
+    );
+  }
+  return <GameBoard position={position} start={() => newPositionGame(position)} />;
+}
+
+function GameBoard({ start, position }: { start: () => PlayGame; position?: WonPosition }) {
+  const [game, setGame] = useState(start);
   const [confirmingResign, setConfirmingResign] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const recordGame = useProgressStore((state) => state.recordGame);
@@ -101,8 +119,11 @@ export default function GameScreen() {
   return (
     <Screen>
       <ThemedText themeColor="textSecondary">
-        {levelName(strength)} computer · you play {game.playerColor === 'w' ? 'White' : 'Black'}
+        {`${position ? 'Finish the win' : `${levelName(game.strength)} computer`} · you play ${
+          game.playerColor === 'w' ? 'White' : 'Black'
+        }`}
       </ThemedText>
+      {position && !reviewing && <ThemedText type="small">{position.tip}</ThemedText>}
       {reviewing ? (
         <GameReview game={game} onBack={() => setReviewing(false)} />
       ) : (
@@ -123,15 +144,15 @@ export default function GameScreen() {
             <FadeIn>
               <Card>
                 <ThemedText type="headline" accessibilityRole="header">
-                  {TITLES[outcome]}
+                  {position && outcome !== 'win' ? 'Not yet' : TITLES[outcome]}
                 </ThemedText>
                 <ThemedText themeColor="textSecondary">
                   {ending(game.result.reason, outcome)}
                 </ThemedText>
                 <Button
-                  icon="play"
-                  label="Play again"
-                  onPress={() => setGame(newGame(strength, color))}
+                  icon={position ? 'rotate-ccw' : 'play'}
+                  label={position ? 'Try again' : 'Play again'}
+                  onPress={() => setGame(start())}
                 />
                 {playerMoveCount(game) > 0 && (
                   <Button
