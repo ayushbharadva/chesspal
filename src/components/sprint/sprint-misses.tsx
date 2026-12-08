@@ -52,6 +52,8 @@ export function SprintMisses({
         interactive={false}
         lastMove={previous ? { from: previous[0], to: previous[1] } : undefined}
         arrows={yours ? [toSquares(move)] : []}
+        // The reply has no arrow, so a second arrow colour can't be misread; a ring marks where it lands.
+        hintSquare={yours ? undefined : toSquares(move)[1]}
       />
       <Card>
         {puzzle.moves.length > 1 && (
