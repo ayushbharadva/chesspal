@@ -13,6 +13,7 @@ import { StyleSheet, View } from 'react-native';
 import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { Colors, Fonts, Spacing } from '@/constants/theme';
+import { useReminderSync } from '@/hooks/use-reminder-sync';
 import { useColorSchemeName } from '@/hooks/use-theme';
 import { useProgressStore } from '@/progress/store';
 
@@ -22,6 +23,7 @@ export default function RootLayout() {
   const schemeName = useColorSchemeName();
   const colors = Colors[schemeName];
   const storageIssue = useProgressStore((state) => state.storageIssue);
+  useReminderSync();
   // If fonts fail to load, the app still renders with system fonts.
   const [fontsLoaded, fontError] = useFonts({
     Fraunces_600SemiBold,

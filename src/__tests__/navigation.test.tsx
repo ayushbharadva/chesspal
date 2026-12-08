@@ -1,6 +1,8 @@
+import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { router } from 'expo-router';
+import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Alert } from 'react-native';
+import { Alert, Linking } from 'react-native';
 import { renderHook } from '@testing-library/react-native';
 import { act, cleanup, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 
@@ -20,6 +22,7 @@ import {
 import { describeMove, INITIAL_POSITION, legalMoves, playMove, readPosition } from '@/chess';
 import * as engine from '@/chess/engine';
 import { checkPuzzleMove } from '@/content/validate';
+import { reminderTimes } from '@/reminders/schedule';
 import { pickPuzzle } from '@/sprint/sprint';
 import { useColorSchemeName } from '@/hooks/use-theme';
 import { useProgressStore } from '@/progress/store';
@@ -1001,6 +1004,106 @@ it('solves the bundled puzzles inside a Learn lesson', async () => {
   }
   await fireEvent.press(screen.getByRole('button', { name: 'Finish' }));
   expect(screen.getByText('Perfect!')).toBeOnTheScreen();
+});
+
+describe('daily reminder', () => {
+  const notifications = jest.mocked(Notifications);
+  // Lets the permission checks and the booking, all promises, finish.
+  const flush = () =>
+    act(async () => {
+      for (let tick = 0; tick < 50; tick += 1) await Promise.resolve();
+    });
+  const booked = () =>
+    notifications.scheduleNotificationAsync.mock.calls.map(
+      ([request]) => (request.trigger as { date: Date }).date,
+    );
+  beforeEach(() => jest.clearAllMocks());
+  afterEach(() => notifications.getPermissionsAsync.mockResolvedValue({ granted: false } as never));
+
+  it('turns on from Settings, books the coming week and moves it to a new time', async () => {
+    notifications.getPermissionsAsync
+      .mockResolvedValueOnce({ granted: false } as never)
+      .mockResolvedValue({ granted: true } as never);
+    await renderApp('/settings');
+    expect(screen.getByText("A nudge on days you haven't played.")).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /^Reminder time/ })).toBeNull();
+    await fireEvent(screen.getByLabelText('Daily reminder'), 'valueChange', true);
+    await flush();
+    expect(notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByText("We'll remind you at 7:00 PM on days you haven't played."),
+    ).toBeOnTheScreen();
+    expect(useProgressStore.getState().settings.reminder).toEqual({
+      enabled: true,
+      hour: 19,
+      minute: 0,
+    });
+    expect(booked()).toEqual(reminderTimes({ hour: 19, minute: 0 }, new Date(), false));
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Reminder time: 7:00 PM' }));
+    const picker = jest.mocked(DateTimePickerAndroid.open).mock.calls[0][0];
+    expect(picker).toEqual(
+      expect.objectContaining({ mode: 'time', value: new Date(2000, 0, 1, 19, 0) }),
+    );
+    notifications.scheduleNotificationAsync.mockClear();
+    await act(() => picker.onValueChange!({} as never, new Date(2000, 0, 1, 7, 30)));
+    await flush();
+    expect(
+      screen.getByText("We'll remind you at 7:30 AM on days you haven't played."),
+    ).toBeOnTheScreen();
+    expect(booked()).toEqual(reminderTimes({ hour: 7, minute: 30 }, new Date(), false));
+
+    notifications.scheduleNotificationAsync.mockClear();
+    await fireEvent(screen.getByLabelText('Daily reminder'), 'valueChange', false);
+    await flush();
+    expect(useProgressStore.getState().settings.reminder.enabled).toBe(false);
+    expect(notifications.cancelAllScheduledNotificationsAsync).toHaveBeenCalled();
+    expect(booked()).toEqual([]);
+  });
+
+  it("drops today's reminder once today is practised", async () => {
+    notifications.getPermissionsAsync.mockResolvedValue({ granted: true } as never);
+    useProgressStore.setState({
+      settings: {
+        ...useProgressStore.getState().settings,
+        reminder: { enabled: true, hour: 23, minute: 59 },
+      },
+    });
+    await renderApp();
+    await flush();
+    expect(booked()).toEqual(reminderTimes({ hour: 23, minute: 59 }, new Date(), false));
+    notifications.scheduleNotificationAsync.mockClear();
+    await act(() =>
+      useProgressStore.setState({
+        positionWins: [
+          {
+            id: 'position-test',
+            positionId: 'queen-against-pawns',
+            dateKey: dateKey(),
+            finishedAt: new Date().toISOString(),
+          },
+        ],
+      }),
+    );
+    await flush();
+    expect(booked()).toEqual(reminderTimes({ hour: 23, minute: 59 }, new Date(), true));
+    expect(booked().map((time) => dateKey(time))).not.toContain(dateKey());
+  });
+
+  it('turns the switch back off when notifications are not allowed', async () => {
+    const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
+    notifications.requestPermissionsAsync.mockResolvedValueOnce({ granted: false } as never);
+    await renderApp('/settings');
+    await fireEvent(screen.getByLabelText('Daily reminder'), 'valueChange', true);
+    await flush();
+    expect(screen.getByLabelText('Daily reminder')).toHaveProp('value', false);
+    expect(screen.getByText('Notifications are off for ChessPal.')).toBeOnTheScreen();
+    expect(useProgressStore.getState().settings.reminder.enabled).toBe(false);
+    expect(booked()).toEqual([]);
+    await fireEvent.press(screen.getByRole('button', { name: 'Open phone settings' }));
+    expect(openSettings).toHaveBeenCalled();
+    openSettings.mockRestore();
+  });
 });
 
 describe('puzzle rating', () => {
