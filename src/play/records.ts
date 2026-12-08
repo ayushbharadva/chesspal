@@ -60,3 +60,14 @@ export function tally(records: readonly GameRecord[], strength?: PuzzleLevel) {
     draws: counted.filter((record) => record.outcome === 'draw').length,
   };
 }
+
+/** "3 wins · 1 loss · 0 draws" */
+export function describeTally({ wins, losses, draws }: ReturnType<typeof tally>) {
+  const count = (number: number, one: string, many: string) =>
+    `${number} ${number === 1 ? one : many}`;
+  return [
+    count(wins, 'win', 'wins'),
+    count(losses, 'loss', 'losses'),
+    count(draws, 'draw', 'draws'),
+  ].join(' · ');
+}

@@ -10,6 +10,7 @@ import {
 import {
   addRecord,
   countsAsPractice,
+  describeTally,
   KEPT_GAMES,
   PRACTICE_MOVES,
   recordFor,
@@ -91,5 +92,10 @@ describe('game records', () => {
     expect(tally(records)).toEqual({ wins: 1, losses: 1, draws: 1 });
     expect(tally(records, 3)).toEqual({ wins: 1, losses: 1, draws: 0 });
     expect(tally(records, 1)).toEqual({ wins: 0, losses: 0, draws: 0 });
+  });
+
+  it('describes a tally in words', () => {
+    expect(describeTally({ wins: 3, losses: 1, draws: 0 })).toBe('3 wins · 1 loss · 0 draws');
+    expect(describeTally({ wins: 1, losses: 2, draws: 1 })).toBe('1 win · 2 losses · 1 draw');
   });
 });

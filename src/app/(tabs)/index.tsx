@@ -215,6 +215,18 @@ export default function HomeScreen() {
         </>
       )}
 
+      {hydrated && !learnFirst && (
+        <>
+          <SectionTitle>Play</SectionTitle>
+          <ListRow
+            icon="swords"
+            title="Play the computer"
+            detail="A full game at your strength"
+            onPress={() => router.navigate('/play')}
+          />
+        </>
+      )}
+
       <SectionTitle>Daily challenge</SectionTitle>
       <ListRow
         icon="mountain"
