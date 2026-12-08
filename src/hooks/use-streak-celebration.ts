@@ -11,12 +11,13 @@ export function useStreakCelebration(finished: boolean) {
   useEffect(() => {
     if (!finished) return;
     const state = useProgressStore.getState();
-    const dates = practiceDates(
-      state.completions,
-      state.lessonProgress.attempts,
-      state.courseProgress.results,
-      state.gameResults,
-    );
+    const dates = practiceDates({
+      completions: state.completions,
+      lessons: state.lessonProgress.attempts,
+      courseResults: state.courseProgress.results,
+      gameResults: state.gameResults,
+      sprintRuns: state.sprintRuns,
+    });
     if (state.streakShownOn === today || !dates.includes(today)) return;
     state.markStreakShown(today);
     router.push({ pathname: '/streak', params: { celebrate: '1' } });

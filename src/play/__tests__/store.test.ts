@@ -37,12 +37,12 @@ it('saves a finished game once and ignores a game still going', () => {
 
 it('counts a game as a practice day only after enough moves', () => {
   state().recordGame(resign(newGame(1, 'w')));
-  expect(practiceDates([], [], [], state().gameResults)).toEqual([]);
+  expect(practiceDates({ gameResults: state().gameResults })).toEqual([]);
   const game = longGame();
   expect(game.moves).toHaveLength(PRACTICE_MOVES * 2);
   expect(game.result).toEqual({ winner: 'b', reason: 'resigned' });
   state().recordGame(game);
-  expect(practiceDates([], [], [], state().gameResults)).toEqual([dateKey()]);
+  expect(practiceDates({ gameResults: state().gameResults })).toEqual([dateKey()]);
 });
 
 it('loads saves from before games with no results and rejects malformed ones', () => {

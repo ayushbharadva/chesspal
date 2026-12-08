@@ -51,6 +51,7 @@ export default function HomeScreen() {
   const routeRuns = useProgressStore((state) => state.routeRuns);
   const course = useProgressStore((state) => state.courseProgress);
   const gameResults = useProgressStore((state) => state.gameResults);
+  const sprintRuns = useProgressStore((state) => state.sprintRuns);
   const startCourse = useProgressStore((state) => state.startCourse);
   const best = bestStars(course.results);
   const nextCourse = nextCourseLesson(best);
@@ -69,7 +70,13 @@ export default function HomeScreen() {
   const routeActive = session?.mode === 'route' && session.phase !== 'complete';
   const reviews = reviewQueue(attempts, today).length;
   const streak = activityStreak(
-    practiceDates(completions, lessons.attempts, course.results, gameResults),
+    practiceDates({
+      completions,
+      lessons: lessons.attempts,
+      courseResults: course.results,
+      gameResults,
+      sprintRuns,
+    }),
     today,
   );
   const step = nextLesson(lessons, today);
