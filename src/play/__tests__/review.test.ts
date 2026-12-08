@@ -1,11 +1,22 @@
-import { lineFromSan } from '@/chess';
+import { INITIAL_POSITION, lineFromSan } from '@/chess';
 import { reviewGame } from '@/play/review';
 
 function review(san: string[], playerColor: 'w' | 'b' = 'w') {
-  return reviewGame({ moves: lineFromSan(san), playerColor });
+  return reviewGame({ moves: lineFromSan(san), playerColor, startFen: INITIAL_POSITION });
 }
 
 describe('game review', () => {
+  it('reviews a game from a won position, numbering moves from it', () => {
+    const backRank = '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 34';
+    expect(
+      reviewGame({ moves: ['a1a8'], playerColor: 'w', startFen: backRank }).goodMoment,
+    ).toMatchObject({ kind: 'checkmate', moveNumber: 34 });
+    const blackFirst = 'r5k1/5ppp/8/8/8/8/5PPP/6K1 b - - 0 1';
+    expect(
+      reviewGame({ moves: ['a8a7', 'g1f1'], playerColor: 'b', startFen: blackFirst }).mistakes,
+    ).toMatchObject([{ kind: 'missed-mate', moveNumber: 1 }]);
+  });
+
   it('finds nothing to say about a quiet game', () => {
     expect(review(['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5'])).toEqual({
       mistakes: [],

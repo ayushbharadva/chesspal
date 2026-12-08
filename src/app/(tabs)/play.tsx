@@ -6,11 +6,13 @@ import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
-import { Chip, SectionTitle, Segmented } from '@/components/ui';
+import { Chip, ListRow, SectionTitle, Segmented } from '@/components/ui';
 import { LEVELS } from '@/content/levels';
 import { type PuzzleLevel } from '@/content/types';
+import { wonPositions } from '@/content/won-positions';
 import { Spacing } from '@/constants/theme';
 import { type ColorChoice } from '@/play/game';
+import { wonPositionIds } from '@/play/position-wins';
 import { describeTally, tally } from '@/play/records';
 import { useProgressStore } from '@/progress/store';
 
@@ -23,12 +25,16 @@ const COLORS: readonly { value: ColorChoice; label: string }[] = [
 export default function PlayScreen() {
   const level = useProgressStore((state) => state.level);
   const gameResults = useProgressStore((state) => state.gameResults);
+  const positionWins = useProgressStore((state) => state.positionWins);
   // Starts at the player's puzzle level until they pick another strength.
   const [chosen, setChosen] = useState<PuzzleLevel | null>(null);
   const strength = chosen ?? level ?? 1;
   const [color, setColor] = useState<ColorChoice>('w');
   const record = tally(gameResults, strength);
   const played = record.wins + record.losses + record.draws;
+  const won = wonPositionIds(positionWins);
+  // A position removed from the content no longer counts.
+  const wonCount = wonPositions.filter((position) => won.has(position.id)).length;
   return (
     <Screen edges={['top', 'left', 'right']}>
       <View style={styles.intro}>
@@ -68,6 +74,14 @@ export default function PlayScreen() {
           {played ? describeTally(record) : 'No games yet at this strength.'}
         </ThemedText>
       </Card>
+      <ListRow
+        icon="trophy"
+        title="Finish the win"
+        detail={
+          wonCount ? `${wonCount} of ${wonPositions.length} won` : 'Win from a winning position'
+        }
+        onPress={() => router.push('/finish-the-win')}
+      />
     </Screen>
   );
 }

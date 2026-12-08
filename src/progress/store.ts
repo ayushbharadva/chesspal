@@ -10,6 +10,7 @@ import { type PuzzleLevel, type SkillTheme } from '@/content/types';
 import { branchForGuide } from '@/content/lessons';
 import { type PlayGame } from '@/play/game';
 import { addRecord, recordFor } from '@/play/records';
+import { addPositionWin, positionWinFor } from '@/play/position-wins';
 import { addSprintRecord, sprintRecordFor } from '@/sprint/records';
 import { type SprintRun } from '@/sprint/sprint';
 import {
@@ -194,7 +195,12 @@ export const useProgressStore = create<ProgressStore>()(
         set({ visionScores: recordScore(get().visionScores, side, score) });
       },
       recordGame(game) {
-        if (game.result) set({ gameResults: addRecord(get().gameResults, recordFor(game)) });
+        if (!game.result) return;
+        // A won position is practice, not a game: only a win is kept, apart from the game record.
+        if (game.positionId) {
+          const win = positionWinFor(game);
+          if (win) set({ positionWins: addPositionWin(get().positionWins, win) });
+        } else set({ gameResults: addRecord(get().gameResults, recordFor(game)) });
       },
       recordSprint(run) {
         if (run.phase !== 'over') return;
@@ -526,6 +532,7 @@ export const useProgressStore = create<ProgressStore>()(
         gameResults,
         sprintRuns,
         sprintBest,
+        positionWins,
         settings,
         streakShownOn,
       }) => ({
@@ -543,6 +550,7 @@ export const useProgressStore = create<ProgressStore>()(
         gameResults,
         sprintRuns,
         sprintBest,
+        positionWins,
         settings,
         streakShownOn,
       }),

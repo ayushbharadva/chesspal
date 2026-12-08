@@ -42,12 +42,14 @@ export default function ProgressScreen() {
   const learned = guides.filter((guide) => guideProgress[guide.id]?.completedAt).length;
   const gameResults = useProgressStore((state) => state.gameResults);
   const sprintRuns = useProgressStore((state) => state.sprintRuns);
+  const positionWins = useProgressStore((state) => state.positionWins);
   const days = practiceDates({
     completions,
     lessons: learning,
     courseResults,
     gameResults,
     sprintRuns,
+    positionWins,
   });
   const games = tally(gameResults);
   const currentStreak = activityStreak(days, today);

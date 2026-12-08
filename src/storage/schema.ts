@@ -7,6 +7,7 @@ import { lessonTarget, restartLesson } from '@/learning/lesson';
 import { PUZZLE_LEVELS, SKILL_THEMES } from '@/content/types';
 import { ROUTE_FORKS } from '@/daily-route/route';
 import { KEPT_GAMES } from '@/play/records';
+import { KEPT_POSITION_WINS } from '@/play/position-wins';
 import { bestScore, KEPT_SPRINTS } from '@/sprint/records';
 import { SPRINT_LIVES } from '@/sprint/sprint';
 import {
@@ -257,6 +258,21 @@ function sprintRuns(value: unknown) {
     )
   );
 }
+function positionWins(value: unknown) {
+  return (
+    Array.isArray(value) &&
+    value.length <= KEPT_POSITION_WINS &&
+    value.every(
+      (win: unknown) =>
+        record(win) &&
+        typeof win.id === 'string' &&
+        typeof win.positionId === 'string' &&
+        validDate(win.dateKey) &&
+        typeof win.finishedAt === 'string' &&
+        Number.isFinite(Date.parse(win.finishedAt)),
+    )
+  );
+}
 function courseProgress(value: unknown) {
   if (!record(value) || !Array.isArray(value.results)) return false;
   // Results for lessons removed from the course are kept but ignored by the path.
@@ -320,6 +336,7 @@ export function validProgress(value: unknown): value is SavedProgress {
   if (value.courseProgress !== undefined && !courseProgress(value.courseProgress)) return false;
   if (value.gameResults !== undefined && !gameResults(value.gameResults)) return false;
   if (value.sprintRuns !== undefined && !sprintRuns(value.sprintRuns)) return false;
+  if (value.positionWins !== undefined && !positionWins(value.positionWins)) return false;
   if (value.sprintBest !== undefined && value.sprintBest !== null && !integer(value.sprintBest))
     return false;
   if (value.settings !== undefined && !settings(value.settings)) return false;
@@ -486,6 +503,7 @@ export function decodeProgress(raw: string) {
       gameResults: state.gameResults ?? [],
       sprintRuns: state.sprintRuns ?? [],
       sprintBest: state.sprintBest ?? bestScore(state.sprintRuns ?? []),
+      positionWins: state.positionWins ?? [],
       settings: { ...defaultSettings(), ...state.settings },
       streakShownOn: state.streakShownOn ?? null,
     },

@@ -1,4 +1,5 @@
 import { type CourseResult } from '@/course/path';
+import { type PositionWin } from '@/play/position-wins';
 import { countsAsPractice, type GameRecord } from '@/play/records';
 import { type Completion, type LessonAttempt } from '@/progress/types';
 import { type SprintRecord, sprintCountsAsPractice } from '@/sprint/records';
@@ -10,6 +11,7 @@ export interface PracticeSources {
   courseResults?: readonly CourseResult[];
   gameResults?: readonly GameRecord[];
   sprintRuns?: readonly SprintRecord[];
+  positionWins?: readonly PositionWin[];
 }
 
 export function practiceDates({
@@ -18,6 +20,7 @@ export function practiceDates({
   courseResults = [],
   gameResults = [],
   sprintRuns = [],
+  positionWins = [],
 }: PracticeSources) {
   return [
     ...new Set(
@@ -27,6 +30,7 @@ export function practiceDates({
         ...courseResults,
         ...gameResults.filter(countsAsPractice),
         ...sprintRuns.filter(sprintCountsAsPractice),
+        ...positionWins,
       ].map((item) => item.dateKey),
     ),
   ].sort();

@@ -180,9 +180,9 @@ export interface GameStatus {
   winner: ChessColor | null;
 }
 
-/** A full game from the starting position: where it stands and, once it is over, why and who won. */
-export function gameStatus(moves: readonly string[]): GameStatus {
-  const game = new Chess();
+/** A game played from `startFen`: where it stands and, once it is over, why and who won. */
+export function gameStatus(moves: readonly string[], startFen = INITIAL_POSITION): GameStatus {
+  const game = new Chess(startFen);
   for (const move of moves) {
     if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(move)) throw new Error('Invalid move format');
     game.move({ from: move.slice(0, 2), to: move.slice(2, 4), promotion: move[4] });

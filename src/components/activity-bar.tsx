@@ -19,7 +19,15 @@ export function ActivityBar() {
   const courseResults = useProgressStore((state) => state.courseProgress.results);
   const gameResults = useProgressStore((state) => state.gameResults);
   const sprintRuns = useProgressStore((state) => state.sprintRuns);
-  const dates = practiceDates({ completions, lessons, courseResults, gameResults, sprintRuns });
+  const positionWins = useProgressStore((state) => state.positionWins);
+  const dates = practiceDates({
+    completions,
+    lessons,
+    courseResults,
+    gameResults,
+    sprintRuns,
+    positionWins,
+  });
   const streak = activityStreak(dates, today);
   return (
     <View style={styles.container}>

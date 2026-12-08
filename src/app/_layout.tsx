@@ -72,6 +72,7 @@ export default function RootLayout() {
         <Stack.Screen name="daily-route" options={{ title: 'Daily challenge' }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
         <Stack.Screen name="game" options={{ title: 'Play' }} />
+        <Stack.Screen name="finish-the-win" options={{ title: 'Finish the win' }} />
         <Stack.Screen name="sprint" options={{ title: 'Puzzle sprint' }} />
         <Stack.Screen name="engine-check" options={{ title: 'Engine speed check' }} />
         <Stack.Screen name="streak" options={{ headerShown: false, animation: 'fade' }} />

@@ -1,6 +1,7 @@
 import { type CourseResult } from '@/course/path';
 import { type RouteRun } from '@/daily-route/route';
 import { type GameRecord } from '@/play/records';
+import { type PositionWin } from '@/play/position-wins';
 import { type SprintRecord } from '@/sprint/records';
 import { type PuzzleLevel, type SkillTheme } from '@/content/types';
 import { type Rung, type SkillProgressByLevel } from '@/skills/ladder';
@@ -140,6 +141,8 @@ export interface SavedProgress {
   sprintRuns: SprintRecord[];
   /** The highest sprint score ever, kept even after its run is dropped; null before the first run. */
   sprintBest: number | null;
+  /** Won positions finished with checkmate; tries that fell short are not saved. */
+  positionWins: PositionWin[];
   settings: Settings;
   /** The last day the streak screen was shown, so it opens once a day. */
   streakShownOn: string | null;
@@ -161,6 +164,7 @@ export function emptyProgress(): SavedProgress {
     gameResults: [],
     sprintRuns: [],
     sprintBest: null,
+    positionWins: [],
     settings: defaultSettings(),
     streakShownOn: null,
   };

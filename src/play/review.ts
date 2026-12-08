@@ -3,7 +3,6 @@ import {
   type ChessColor,
   describeMove,
   freeCaptures,
-  INITIAL_POSITION,
   isSquareAttacked,
   matingMoves,
   PIECE_NAMES,
@@ -79,7 +78,8 @@ function candidatesFor(
   previouslyMissed: ReadonlySet<string>,
 ) {
   const { before, fen: after, uci, captured, checkmate } = plies[index];
-  const moveNumber = Math.floor(index / 2) + 1;
+  // The position's own move number, so a game from a won position counts on from it.
+  const moveNumber = Number(before.split(' ')[5]);
   const reply = plies[index + 1];
   const gained = valueOf(captured);
   const candidates: Candidate[] = [];
@@ -205,9 +205,9 @@ function withoutRanking({ ply: _ply, severity: _severity, ...moment }: Candidate
 }
 
 /** Up to three of the player's biggest mistakes and their best moment, found with plain chess rules. */
-export function reviewGame(game: Pick<PlayGame, 'moves' | 'playerColor'>): GameReview {
+export function reviewGame(game: Pick<PlayGame, 'moves' | 'playerColor' | 'startFen'>): GameReview {
   const plies: Ply[] = [];
-  let fen = INITIAL_POSITION;
+  let fen = game.startFen;
   for (const uci of game.moves) {
     const result = playMove(fen, uci);
     plies.push({ ...result, before: fen, uci });

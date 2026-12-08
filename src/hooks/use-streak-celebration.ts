@@ -17,6 +17,7 @@ export function useStreakCelebration(finished: boolean) {
       courseResults: state.courseProgress.results,
       gameResults: state.gameResults,
       sprintRuns: state.sprintRuns,
+      positionWins: state.positionWins,
     });
     if (state.streakShownOn === today || !dates.includes(today)) return;
     state.markStreakShown(today);
