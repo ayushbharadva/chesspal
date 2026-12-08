@@ -8,6 +8,7 @@ import { Board } from '@/components/board/board';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { FadeIn } from '@/components/motion';
+import { GameReview } from '@/components/play/game-review';
 import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
 import { levelName } from '@/content/levels';
@@ -24,6 +25,7 @@ import {
   isPlayerTurn,
   newGame,
   playComputerMove,
+  playerMoveCount,
   playPlayerMove,
   resign,
   undo,
@@ -51,6 +53,7 @@ export default function GameScreen() {
   const color: ColorChoice = params.color === 'b' || params.color === 'random' ? params.color : 'w';
   const [game, setGame] = useState(() => newGame(strength, color));
   const [confirmingResign, setConfirmingResign] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   const recordGame = useProgressStore((state) => state.recordGame);
   const navigation = useNavigation();
   const haptic = useHaptics();
@@ -100,77 +103,94 @@ export default function GameScreen() {
       <ThemedText themeColor="textSecondary">
         {levelName(strength)} computer · you play {game.playerColor === 'w' ? 'White' : 'Black'}
       </ThemedText>
-      <Board
-        // Undo and a new game start a fresh board, skipping the slide and sound of a move.
-        key={`${game.id}-${game.undos}`}
-        fen={game.fen}
-        orientation={game.playerColor}
-        interactive={isPlayerTurn(game)}
-        onMove={(move) => {
-          setConfirmingResign(false);
-          setGame(playPlayerMove(game, move));
-        }}
-        lastMove={lastMove}
-      />
-      {game.result && outcome ? (
-        <FadeIn>
-          <Card>
-            <ThemedText type="headline" accessibilityRole="header">
-              {TITLES[outcome]}
-            </ThemedText>
-            <ThemedText themeColor="textSecondary">
-              {ending(game.result.reason, outcome)}
-            </ThemedText>
-            <Button
-              icon="play"
-              label="Play again"
-              onPress={() => setGame(newGame(strength, color))}
-            />
-            <Button variant="secondary" label="Done" onPress={() => router.back()} />
-          </Card>
-        </FadeIn>
-      ) : confirmingResign ? (
-        <Card>
-          <ThemedText type="subtitle">Resign this game?</ThemedText>
-          <Button
-            icon="flag"
-            label="Resign"
-            onPress={() => {
-              setConfirmingResign(false);
-              setGame(resign(game));
-            }}
-          />
-          <Button
-            variant="secondary"
-            label="Keep playing"
-            onPress={() => setConfirmingResign(false)}
-          />
-        </Card>
+      {reviewing ? (
+        <GameReview game={game} onBack={() => setReviewing(false)} />
       ) : (
         <>
-          <ThemedText type="smallBold" themeColor="textSecondary" accessibilityLiveRegion="polite">
-            {status}
-          </ThemedText>
-          <View style={styles.actions}>
-            <View style={styles.action}>
+          <Board
+            // Undo and a new game start a fresh board, skipping the slide and sound of a move.
+            key={`${game.id}-${game.undos}`}
+            fen={game.fen}
+            orientation={game.playerColor}
+            interactive={isPlayerTurn(game)}
+            onMove={(move) => {
+              setConfirmingResign(false);
+              setGame(playPlayerMove(game, move));
+            }}
+            lastMove={lastMove}
+          />
+          {game.result && outcome ? (
+            <FadeIn>
+              <Card>
+                <ThemedText type="headline" accessibilityRole="header">
+                  {TITLES[outcome]}
+                </ThemedText>
+                <ThemedText themeColor="textSecondary">
+                  {ending(game.result.reason, outcome)}
+                </ThemedText>
+                <Button
+                  icon="play"
+                  label="Play again"
+                  onPress={() => setGame(newGame(strength, color))}
+                />
+                {playerMoveCount(game) > 0 && (
+                  <Button
+                    variant="secondary"
+                    icon="eye"
+                    label="Review game"
+                    onPress={() => setReviewing(true)}
+                  />
+                )}
+                <Button variant="secondary" label="Done" onPress={() => router.back()} />
+              </Card>
+            </FadeIn>
+          ) : confirmingResign ? (
+            <Card>
+              <ThemedText type="subtitle">Resign this game?</ThemedText>
               <Button
-                variant="secondary"
-                icon="undo-2"
-                label="Undo"
-                disabled={!canUndo(game)}
-                onPress={() => setGame(undo(game))}
-              />
-            </View>
-            <View style={styles.action}>
-              <Button
-                variant="secondary"
                 icon="flag"
                 label="Resign"
-                disabled={thinking}
-                onPress={() => setConfirmingResign(true)}
+                onPress={() => {
+                  setConfirmingResign(false);
+                  setGame(resign(game));
+                }}
               />
-            </View>
-          </View>
+              <Button
+                variant="secondary"
+                label="Keep playing"
+                onPress={() => setConfirmingResign(false)}
+              />
+            </Card>
+          ) : (
+            <>
+              <ThemedText
+                type="smallBold"
+                themeColor="textSecondary"
+                accessibilityLiveRegion="polite">
+                {status}
+              </ThemedText>
+              <View style={styles.actions}>
+                <View style={styles.action}>
+                  <Button
+                    variant="secondary"
+                    icon="undo-2"
+                    label="Undo"
+                    disabled={!canUndo(game)}
+                    onPress={() => setGame(undo(game))}
+                  />
+                </View>
+                <View style={styles.action}>
+                  <Button
+                    variant="secondary"
+                    icon="flag"
+                    label="Resign"
+                    disabled={thinking}
+                    onPress={() => setConfirmingResign(true)}
+                  />
+                </View>
+              </View>
+            </>
+          )}
         </>
       )}
     </Screen>

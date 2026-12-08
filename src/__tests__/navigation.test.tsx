@@ -1164,6 +1164,8 @@ describe('play the computer', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Undo' }));
     expect(screen.getByTestId('square-e2')).toHaveProp('accessibilityLabel', 'e2, white pawn');
     expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
+    await move('d2d4');
+    await replyPause();
     await fireEvent.press(screen.getByRole('button', { name: 'Resign' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Keep playing' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Resign' }));
@@ -1171,6 +1173,12 @@ describe('play the computer', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Resign' }));
     expect(screen.getByText('You lost')).toBeOnTheScreen();
     expect(screen.getByText('You resigned.')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Review game' }));
+    expect(screen.getByText('Looking over your game…')).toBeOnTheScreen();
+    await replyPause();
+    expect(screen.getByText('No big mistakes found. Nice game.')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Back to result' }));
+    expect(screen.getByText('You lost')).toBeOnTheScreen();
     expect(useProgressStore.getState().gameResults).toEqual([
       expect.objectContaining({ strength: 2, outcome: 'loss', reason: 'resigned', undos: 1 }),
     ]);

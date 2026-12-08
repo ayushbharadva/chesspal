@@ -1,14 +1,17 @@
 import {
+  canAvoidMateInOne,
   checkingSquares,
   classifyMove,
   describeMove,
   drawReason,
+  freeCaptures,
   gameStatus,
   isDrillPosition,
   isSquareAttacked,
   INITIAL_POSITION,
   legalMoves,
   lineFromSan,
+  matingMoves,
   playDrillMove,
   playMove,
   positionAfter,
@@ -147,5 +150,28 @@ describe('drill boards', () => {
   it('rejects malformed and illegal game moves', () => {
     expect(() => gameStatus(['e2-e4'])).toThrow('Invalid move format');
     expect(() => gameStatus(['e2e5'])).toThrow();
+  });
+
+  it('lists checkmating moves and captures nothing can take back', () => {
+    const scholar = positionAfter(
+      INITIAL_POSITION,
+      lineFromSan(['e4', 'e5', 'Bc4', 'Nc6', 'Qh5', 'Nf6']),
+    );
+    expect(matingMoves(scholar)).toEqual(['h5f7']);
+    expect(matingMoves(INITIAL_POSITION)).toEqual([]);
+
+    const knightLeftAlone = positionAfter(
+      INITIAL_POSITION,
+      lineFromSan(['e4', 'Nc6', 'Nf3', 'Nd4']),
+    );
+    expect(freeCaptures(knightLeftAlone)).toEqual([{ move: 'f3d4', square: 'd4', piece: 'n' }]);
+    // The queen on d8 takes back on d5.
+    expect(freeCaptures(positionAfter(INITIAL_POSITION, lineFromSan(['e4', 'd5'])))).toEqual([]);
+  });
+
+  it('knows when no move stops a checkmate in one', () => {
+    expect(canAvoidMateInOne(INITIAL_POSITION)).toBe(true);
+    // Both the king step and the pawn push allow Ra8 mate.
+    expect(canAvoidMateInOne('7k/8/6K1/8/1p6/8/8/R7 b - - 0 1')).toBe(false);
   });
 });

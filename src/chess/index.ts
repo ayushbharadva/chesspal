@@ -15,6 +15,9 @@ export const PIECE_NAMES: Record<PieceType, string> = {
   k: 'king',
 };
 
+/** What each piece is worth in pawns; the king is never traded. */
+export const PIECE_VALUES: Record<PieceType, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+
 export interface BoardPiece {
   square: Square;
   type: PieceType;
@@ -111,6 +114,59 @@ export function drawReason(fen: string) {
   if (game.isInsufficientMaterial()) return 'material';
   if (game.isDrawByFiftyMoves()) return 'fifty';
   return null;
+}
+
+/**
+ * Plays each listed move on one board, reads it, and takes it back.
+ * Short move names are filtered first because full move details are several times slower to list.
+ */
+function tryMoves<Result>(
+  fen: string,
+  keep: (san: string) => boolean,
+  read: (game: Chess, move: ReturnType<Chess['move']>) => Result | null,
+) {
+  const game = openGame(fen);
+  return game
+    .moves()
+    .filter(keep)
+    .flatMap((san) => {
+      const move = game.move(san);
+      const result = read(game, move);
+      game.undo();
+      return result === null ? [] : [result];
+    });
+}
+
+/** Every legal move that checkmates, in UCI. */
+export function matingMoves(fen: string) {
+  return tryMoves(
+    fen,
+    (san) => san.endsWith('#'),
+    (_game, move) => move.lan,
+  );
+}
+
+/** Captures after which no enemy piece attacks the square, so nothing can take back. */
+export function freeCaptures(fen: string) {
+  return tryMoves(
+    fen,
+    (san) => san.includes('x'),
+    (game, move) =>
+      game.isAttacked(move.to, game.turn())
+        ? null
+        : { move: move.lan, square: move.to as Square, piece: move.captured as PieceType },
+  );
+}
+
+/** Whether the side to move has a move after which the opponent cannot checkmate at once. */
+export function canAvoidMateInOne(fen: string) {
+  const game = openGame(fen);
+  return game.moves().some((san) => {
+    game.move(san);
+    const safe = !game.moves().some((reply) => reply.endsWith('#'));
+    game.undo();
+    return safe;
+  });
 }
 
 export type GameEndReason = 'checkmate' | 'stalemate' | 'material' | 'fifty' | 'repetition';

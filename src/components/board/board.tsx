@@ -57,6 +57,8 @@ interface BoardProps {
   /** Squares tinted to draw the eye, such as a square being named. */
   marks?: readonly string[];
   arrows?: readonly (readonly [string, string])[];
+  /** Red arrows show a move that hurt the player, such as the computer's capture in a game review. */
+  arrowTone?: 'good' | 'wrong';
   /** Squares already tapped correctly, and the last wrong tap. */
   found?: readonly string[];
   wrongSquare?: string;
@@ -90,6 +92,7 @@ export function Board({
   stars = [],
   marks = [],
   arrows = [],
+  arrowTone = 'good',
   found = [],
   wrongSquare,
   onSquarePress,
@@ -410,6 +413,7 @@ export function Board({
           importantForAccessibility="no-hide-descendants">
           <Svg width={boardSize} height={boardSize}>
             {arrows.map(([from, to]) => {
+              const arrowColor = arrowTone === 'wrong' ? theme.boardArrowWrong : theme.boardArrow;
               const start = squareOrigin(from as Square);
               const end = squareOrigin(to as Square);
               const [x1, y1, centerX, centerY] = [start.x, start.y, end.x, end.y].map(
@@ -432,13 +436,13 @@ export function Board({
                     y1={y1}
                     x2={tipX}
                     y2={tipY}
-                    stroke={theme.boardArrow}
+                    stroke={arrowColor}
                     strokeWidth={squareSize * 0.16}
                     strokeLinecap="round"
                   />
                   <Polygon
                     points={`${x2},${y2} ${corner(0.5)} ${corner(-0.5)}`}
-                    fill={theme.boardArrow}
+                    fill={arrowColor}
                   />
                 </Fragment>
               );
