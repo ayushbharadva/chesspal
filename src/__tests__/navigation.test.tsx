@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Alert } from 'react-native';
 import { renderHook } from '@testing-library/react-native';
 import { act, cleanup, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 
@@ -1123,4 +1124,97 @@ it('opens the streak screen from the streak pill on Home without marking a celeb
   expect(useProgressStore.getState().streakShownOn).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
   expect(app.getPathname()).toBe('/');
+});
+
+describe('play the computer', () => {
+  function finishSectionOne() {
+    const now = new Date();
+    const firstSection = courseLessons[0].section.id;
+    useProgressStore.setState({
+      courseProgress: {
+        current: null,
+        results: courseLessons
+          .filter((entry) => entry.section.id === firstSection)
+          .map((entry) => ({
+            id: entry.lesson.id,
+            lessonId: entry.lesson.id,
+            stars: 3 as const,
+            dateKey: dateKey(now),
+            completedAt: now.toISOString(),
+          })),
+      },
+    });
+  }
+
+  it('starts a game from the Play tab, replies, undoes and records a resignation', async () => {
+    const app = await renderApp();
+    await fireEvent.press(screen.getByRole('button', { name: /^Play, tab/ }));
+    expect(app.getPathname()).toBe('/play');
+    expect(screen.getByText('No games yet at this strength.')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Computer strength: Easy' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Start game' }));
+    expect(app.getPathname()).toBe('/game');
+    expect(screen.getByText('Easy computer · you play White')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
+    await move('e2e4');
+    expect(screen.getByText('Thinking…')).toBeOnTheScreen();
+    await replyPause();
+    expect(screen.getByText('Your move.')).toBeOnTheScreen();
+    expect(screen.getByTestId('square-e4')).toHaveProp('accessibilityLabel', 'e4, white pawn');
+    await fireEvent.press(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.getByTestId('square-e2')).toHaveProp('accessibilityLabel', 'e2, white pawn');
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Resign' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep playing' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Resign' }));
+    expect(screen.getByText('Resign this game?')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Resign' }));
+    expect(screen.getByText('You lost')).toBeOnTheScreen();
+    expect(screen.getByText('You resigned.')).toBeOnTheScreen();
+    expect(useProgressStore.getState().gameResults).toEqual([
+      expect.objectContaining({ strength: 2, outcome: 'loss', reason: 'resigned', undos: 1 }),
+    ]);
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    expect(app.getPathname()).toBe('/play');
+    expect(screen.getByText('0 wins · 1 loss · 0 draws')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: /^Progress, tab/ }));
+    expect(screen.getByLabelText('Losses: 1')).toBeOnTheScreen();
+  });
+
+  it('lets the computer open when the player takes Black', async () => {
+    await renderApp('/game?strength=1&color=b');
+    expect(screen.getByText('Beginner computer · you play Black')).toBeOnTheScreen();
+    expect(screen.getByText('Thinking…')).toBeOnTheScreen();
+    await replyPause();
+    expect(screen.getByText('Your move.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
+  });
+
+  it('asks before leaving a game in progress and saves nothing', async () => {
+    const alert = jest.spyOn(Alert, 'alert');
+    const app = await renderApp('/play');
+    await fireEvent.press(screen.getByRole('button', { name: 'Start game' }));
+    await act(() => router.back());
+    expect(alert).not.toHaveBeenCalled();
+    expect(app.getPathname()).toBe('/play');
+    await fireEvent.press(screen.getByRole('button', { name: 'Start game' }));
+    await move('d2d4');
+    await replyPause();
+    await act(() => router.back());
+    expect(alert).toHaveBeenCalledWith('Leave this game?', "It won't be saved.", expect.any(Array));
+    expect(app.getPathname()).toBe('/game');
+    const leave = alert.mock.calls[0][2]!.find((button) => button.text === 'Leave');
+    await act(() => leave!.onPress!());
+    expect(app.getPathname()).toBe('/play');
+    expect(useProgressStore.getState().gameResults).toEqual([]);
+    alert.mockRestore();
+  });
+
+  it('shows Play on Home once the first Learn section is finished', async () => {
+    const app = await renderApp();
+    expect(screen.queryByText('Play the computer')).toBeNull();
+    await act(() => finishSectionOne());
+    await fireEvent.press(screen.getByRole('button', { name: 'Play the computer' }));
+    expect(app.getPathname()).toBe('/play');
+  });
 });

@@ -1,5 +1,6 @@
 import { type CourseResult } from '@/course/path';
 import { type RouteRun } from '@/daily-route/route';
+import { type GameRecord } from '@/play/records';
 import { type PuzzleLevel, type SkillTheme } from '@/content/types';
 import { type Rung, type SkillProgressByLevel } from '@/skills/ladder';
 import { emptyVisionScores, type VisionScores } from '@/vision/coordinates';
@@ -132,6 +133,8 @@ export interface SavedProgress {
   visionScores: VisionScores;
   routeRuns: RouteRun[];
   courseProgress: CourseProgress;
+  /** Finished games against the computer; a game in progress is never saved. */
+  gameResults: GameRecord[];
   settings: Settings;
   /** The last day the streak screen was shown, so it opens once a day. */
   streakShownOn: string | null;
@@ -150,6 +153,7 @@ export function emptyProgress(): SavedProgress {
     visionScores: emptyVisionScores(),
     routeRuns: [],
     courseProgress: emptyCourseProgress(),
+    gameResults: [],
     settings: defaultSettings(),
     streakShownOn: null,
   };

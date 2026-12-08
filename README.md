@@ -13,6 +13,7 @@ Offline chess practice and opening guides for beginners who already know the rul
 - **3,200 puzzles:** eight themes (mate in one, back-rank mate, mate in two, hanging pieces, forks, pins, skewers, discovered attacks) at five levels, from Beginner to Expert, with about 80 per theme and level; legal moves, progressive hints, solution replay and explanations.
 - **Skills:** a concept card and three rounds per theme (warm-up, at your level, an unlabeled test). Clear a round with four of five solved without help.
 - **Strengths and weaknesses:** your strongest theme and the one worth practicing, on Results and Progress; your daily round includes the weaker one.
+- **Play the computer:** full games at five strengths, as White, Black or a random colour, with undo; wins, losses and draws show on Progress.
 - **Square trainer:** 30-second rounds of finding squares by name, from either side.
 - **Learn:** Italian Game, Caro-Kann Defence and Queen’s Gambit, with three example branches per guide. Follow a demonstration, practice with guidance, then recall without move notes or hints.
 - **Apply the idea:** six original exercises use unfamiliar positions. Try the stated goal, see its explanation after answering, and return for delayed recall.
@@ -22,14 +23,14 @@ Offline chess practice and opening guides for beginners who already know the rul
 - **Daily challenge:** five themed puzzles a day; twice you pick a normal or a hard puzzle, scored against your own usual score.
 - **Sound effects:** quiet wooden sounds for moves, captures, checks and checkmates, plus soft tones for solves and mistakes.
 - **Settings:** light, dark or system appearance, three piece sets (Classic, Modern, Wood), and optional haptic feedback and sound effects.
-- **Simple navigation:** a short welcome and level question on first launch, then four bottom tabs (Home, Puzzles, Openings, Progress) with plain wording throughout ([decision 0007](docs/decisions/0007-first-run-tabs-plain-words.md)).
+- **Simple navigation:** a short welcome and level question on first launch, then five bottom tabs (Home, Learn, Puzzles, Play, Progress; Openings is hidden for now) with plain wording throughout ([decision 0007](docs/decisions/0007-first-run-tabs-plain-words.md)).
 - No account, server, subscription or internet connection needed for learning. Opening references open in your browser.
 
 Current scope: [docs/MVP.md](docs/MVP.md). Puzzle sources and engine checks: [docs/content-pipeline.md](docs/content-pipeline.md).
 
 ## Run locally
 
-Use Node 22.13 or newer (see `.nvmrc`) and an Android emulator or a phone with a matching Expo Go version.
+Use Node 24 or newer (see `.nvmrc`) and an Android emulator or a phone with a matching Expo Go version.
 
 ```bash
 npm ci

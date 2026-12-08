@@ -6,6 +6,7 @@ import { restartCourseRun } from '@/course/path';
 import { lessonTarget, restartLesson } from '@/learning/lesson';
 import { PUZZLE_LEVELS, SKILL_THEMES } from '@/content/types';
 import { ROUTE_FORKS } from '@/daily-route/route';
+import { KEPT_GAMES } from '@/play/records';
 import {
   defaultSettings,
   emptyCourseProgress,
@@ -214,6 +215,28 @@ function routeRuns(value: unknown) {
     )
   );
 }
+const GAME_OUTCOMES = ['win', 'loss', 'draw'];
+const GAME_ENDS = ['checkmate', 'stalemate', 'material', 'fifty', 'repetition', 'resigned'];
+function gameResults(value: unknown) {
+  return (
+    Array.isArray(value) &&
+    value.length <= KEPT_GAMES &&
+    value.every(
+      (game: unknown) =>
+        record(game) &&
+        typeof game.id === 'string' &&
+        puzzleLevel(game.strength) &&
+        (game.playerColor === 'w' || game.playerColor === 'b') &&
+        GAME_OUTCOMES.includes(String(game.outcome)) &&
+        GAME_ENDS.includes(String(game.reason)) &&
+        integer(game.playerMoves, 10_000) &&
+        integer(game.undos, 10_000) &&
+        validDate(game.dateKey) &&
+        typeof game.finishedAt === 'string' &&
+        Number.isFinite(Date.parse(game.finishedAt)),
+    )
+  );
+}
 function courseProgress(value: unknown) {
   if (!record(value) || !Array.isArray(value.results)) return false;
   // Results for lessons removed from the course are kept but ignored by the path.
@@ -275,6 +298,7 @@ export function validProgress(value: unknown): value is SavedProgress {
   if (value.visionScores !== undefined && !visionScores(value.visionScores)) return false;
   if (value.routeRuns !== undefined && !routeRuns(value.routeRuns)) return false;
   if (value.courseProgress !== undefined && !courseProgress(value.courseProgress)) return false;
+  if (value.gameResults !== undefined && !gameResults(value.gameResults)) return false;
   if (value.settings !== undefined && !settings(value.settings)) return false;
   if (
     value.streakShownOn !== undefined &&
@@ -436,6 +460,7 @@ export function decodeProgress(raw: string) {
       visionScores: state.visionScores ?? emptyVisionScores(),
       routeRuns: state.routeRuns ?? [],
       courseProgress: courseProgressFor(state.courseProgress),
+      gameResults: state.gameResults ?? [],
       settings: { ...defaultSettings(), ...state.settings },
       streakShownOn: state.streakShownOn ?? null,
     },

@@ -1,0 +1,183 @@
+import { router, useLocalSearchParams, useNavigation } from 'expo-router';
+import { usePreventRemove } from 'expo-router/react-navigation';
+import { useEffect, useState } from 'react';
+import { Alert, StyleSheet, View } from 'react-native';
+
+import { readPosition, type Square } from '@/chess';
+import { Board } from '@/components/board/board';
+import { Button } from '@/components/button';
+import { Card } from '@/components/card';
+import { FadeIn } from '@/components/motion';
+import { Screen } from '@/components/screen';
+import { ThemedText } from '@/components/themed-text';
+import { levelName } from '@/content/levels';
+import { clampLevel } from '@/content/types';
+import { Spacing } from '@/constants/theme';
+import { useHaptics } from '@/hooks/use-haptics';
+import { useMotionEnabled } from '@/hooks/use-motion';
+import { REPLY_PAUSE_MS } from '@/hooks/use-reply-pause';
+import { useStreakCelebration } from '@/hooks/use-streak-celebration';
+import {
+  canUndo,
+  type ColorChoice,
+  type GameEnd,
+  isPlayerTurn,
+  newGame,
+  playComputerMove,
+  playPlayerMove,
+  resign,
+  undo,
+} from '@/play/game';
+import { type GameOutcome, recordFor } from '@/play/records';
+import { useProgressStore } from '@/progress/store';
+import { CHIME_DELAY_MS, playSound } from '@/sounds/play-sound';
+
+const TITLES: Record<GameOutcome, string> = { win: 'You won!', loss: 'You lost', draw: 'Draw' };
+const ENDINGS: Record<Exclude<GameEnd, 'checkmate'>, string> = {
+  resigned: 'You resigned.',
+  stalemate: 'Stalemate: no legal move, but no check.',
+  material: 'Not enough pieces left to checkmate.',
+  fifty: '50 moves with no capture or pawn move.',
+  repetition: 'The same position came up three times.',
+};
+function ending(reason: GameEnd, outcome: GameOutcome) {
+  if (reason !== 'checkmate') return ENDINGS[reason];
+  return outcome === 'win' ? 'Checkmate. Well played.' : 'The computer checkmated you.';
+}
+
+export default function GameScreen() {
+  const params = useLocalSearchParams<{ strength?: string; color?: string }>();
+  const strength = clampLevel(Number(params.strength) || 1);
+  const color: ColorChoice = params.color === 'b' || params.color === 'random' ? params.color : 'w';
+  const [game, setGame] = useState(() => newGame(strength, color));
+  const [confirmingResign, setConfirmingResign] = useState(false);
+  const recordGame = useProgressStore((state) => state.recordGame);
+  const navigation = useNavigation();
+  const haptic = useHaptics();
+  const motion = useMotionEnabled();
+  const thinking = !game.result && !isPlayerTurn(game);
+  const outcome = game.result ? recordFor(game).outcome : null;
+
+  // The computer replies after a short pause, so the player sees their own move land first.
+  useEffect(() => {
+    if (!thinking) return;
+    const timer = setTimeout(() => setGame(playComputerMove(game)), motion ? REPLY_PAUSE_MS : 0);
+    return () => clearTimeout(timer);
+  }, [thinking, game, motion]);
+
+  useEffect(() => {
+    if (!game.result) return;
+    recordGame(game);
+    if (recordFor(game).outcome === 'win') {
+      haptic('success');
+      setTimeout(() => playSound('correct'), CHIME_DELAY_MS);
+    }
+    // Only the end of a game matters here; `haptic` is a new function every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game.result]);
+  useStreakCelebration(Boolean(game.result));
+
+  // A game in progress is never saved, so leaving it asks first.
+  usePreventRemove(!game.result && game.moves.length > 0, ({ data }) =>
+    Alert.alert('Leave this game?', "It won't be saved.", [
+      { text: 'Stay', style: 'cancel' },
+      { text: 'Leave', style: 'destructive', onPress: () => navigation.dispatch(data.action) },
+    ]),
+  );
+
+  const last = game.moves.at(-1);
+  const lastMove = last
+    ? { from: last.slice(0, 2) as Square, to: last.slice(2, 4) as Square }
+    : undefined;
+  const status = thinking
+    ? 'Thinking…'
+    : readPosition(game.fen).inCheck
+      ? 'Check! Your move.'
+      : 'Your move.';
+
+  return (
+    <Screen>
+      <ThemedText themeColor="textSecondary">
+        {levelName(strength)} computer · you play {game.playerColor === 'w' ? 'White' : 'Black'}
+      </ThemedText>
+      <Board
+        // Undo and a new game start a fresh board, skipping the slide and sound of a move.
+        key={`${game.id}-${game.undos}`}
+        fen={game.fen}
+        orientation={game.playerColor}
+        interactive={isPlayerTurn(game)}
+        onMove={(move) => {
+          setConfirmingResign(false);
+          setGame(playPlayerMove(game, move));
+        }}
+        lastMove={lastMove}
+      />
+      {game.result && outcome ? (
+        <FadeIn>
+          <Card>
+            <ThemedText type="headline" accessibilityRole="header">
+              {TITLES[outcome]}
+            </ThemedText>
+            <ThemedText themeColor="textSecondary">
+              {ending(game.result.reason, outcome)}
+            </ThemedText>
+            <Button
+              icon="play"
+              label="Play again"
+              onPress={() => setGame(newGame(strength, color))}
+            />
+            <Button variant="secondary" label="Done" onPress={() => router.back()} />
+          </Card>
+        </FadeIn>
+      ) : confirmingResign ? (
+        <Card>
+          <ThemedText type="subtitle">Resign this game?</ThemedText>
+          <Button
+            icon="flag"
+            label="Resign"
+            onPress={() => {
+              setConfirmingResign(false);
+              setGame(resign(game));
+            }}
+          />
+          <Button
+            variant="secondary"
+            label="Keep playing"
+            onPress={() => setConfirmingResign(false)}
+          />
+        </Card>
+      ) : (
+        <>
+          <ThemedText type="smallBold" themeColor="textSecondary" accessibilityLiveRegion="polite">
+            {status}
+          </ThemedText>
+          <View style={styles.actions}>
+            <View style={styles.action}>
+              <Button
+                variant="secondary"
+                icon="undo-2"
+                label="Undo"
+                disabled={!canUndo(game)}
+                onPress={() => setGame(undo(game))}
+              />
+            </View>
+            <View style={styles.action}>
+              <Button
+                variant="secondary"
+                icon="flag"
+                label="Resign"
+                disabled={thinking}
+                onPress={() => setConfirmingResign(true)}
+              />
+            </View>
+          </View>
+        </>
+      )}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  actions: { flexDirection: 'row', gap: Spacing.three },
+  action: { flex: 1 },
+});

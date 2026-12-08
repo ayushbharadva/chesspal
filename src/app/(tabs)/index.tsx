@@ -50,6 +50,7 @@ export default function HomeScreen() {
   const rating = useProgressStore((state) => state.rating);
   const routeRuns = useProgressStore((state) => state.routeRuns);
   const course = useProgressStore((state) => state.courseProgress);
+  const gameResults = useProgressStore((state) => state.gameResults);
   const startCourse = useProgressStore((state) => state.startCourse);
   const best = bestStars(course.results);
   const nextCourse = nextCourseLesson(best);
@@ -68,7 +69,7 @@ export default function HomeScreen() {
   const routeActive = session?.mode === 'route' && session.phase !== 'complete';
   const reviews = reviewQueue(attempts, today).length;
   const streak = activityStreak(
-    practiceDates(completions, lessons.attempts, course.results),
+    practiceDates(completions, lessons.attempts, course.results, gameResults),
     today,
   );
   const step = nextLesson(lessons, today);
@@ -210,6 +211,18 @@ export default function HomeScreen() {
             detail={`${nextCourse.unit.title} · lesson ${nextCourse.index + 1}`}
             accessibilityLabel={resumingCourse ? 'Continue learning' : 'Start learning'}
             onPress={openCourse}
+          />
+        </>
+      )}
+
+      {hydrated && !learnFirst && (
+        <>
+          <SectionTitle>Play</SectionTitle>
+          <ListRow
+            icon="swords"
+            title="Play the computer"
+            detail="A full game at your strength"
+            onPress={() => router.navigate('/play')}
           />
         </>
       )}

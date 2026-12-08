@@ -18,6 +18,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { courseLessons } from '@/content/course';
 import { bestStars, starTotals } from '@/course/path';
+import { tally } from '@/play/records';
 import { practiceDates } from '@/progress/activity';
 import { useProgressStore } from '@/progress/store';
 import { availableRungs, skillMastered } from '@/skills/ladder';
@@ -39,7 +40,9 @@ export default function ProgressScreen() {
   );
   const independent = attempts.filter((attempt) => attempt.independent).length;
   const learned = guides.filter((guide) => guideProgress[guide.id]?.completedAt).length;
-  const days = practiceDates(completions, learning, courseResults);
+  const gameResults = useProgressStore((state) => state.gameResults);
+  const days = practiceDates(completions, learning, courseResults, gameResults);
+  const games = tally(gameResults);
   const currentStreak = activityStreak(days, today);
   const bestStreak = bestActivityStreak(days);
   const dayCount = (count: number) => `${count} ${count === 1 ? 'day' : 'days'}`;
@@ -126,6 +129,15 @@ export default function ProgressScreen() {
           <Stat label="Puzzles played" value={String(attempts.length)} />
           <Stat label="Solved without help" value={String(independent)} />
           <Stat label="Solved with help" value={String(attempts.length - independent)} last />
+        </View>
+      </Card>
+
+      <SectionTitle>Games</SectionTitle>
+      <Card>
+        <View style={styles.list}>
+          <Stat label="Wins" value={String(games.wins)} />
+          <Stat label="Losses" value={String(games.losses)} />
+          <Stat label="Draws" value={String(games.draws)} last />
         </View>
       </Card>
 

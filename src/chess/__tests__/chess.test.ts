@@ -3,6 +3,7 @@ import {
   classifyMove,
   describeMove,
   drawReason,
+  gameStatus,
   isDrillPosition,
   isSquareAttacked,
   INITIAL_POSITION,
@@ -106,5 +107,45 @@ describe('drill boards', () => {
     expect(drawReason('7k/5Q2/6K1/8/8/8/8/8 b - - 0 1')).toBe('stalemate');
     expect(drawReason('8/8/4k3/8/8/2K5/8/8 w - - 0 1')).toBe('material');
     expect(drawReason(INITIAL_POSITION)).toBeNull();
+  });
+
+  it('reports a game in progress and whose turn it is', () => {
+    expect(gameStatus([])).toEqual({
+      fen: INITIAL_POSITION,
+      turn: 'w',
+      reason: null,
+      winner: null,
+    });
+    expect(gameStatus(['e2e4'])).toMatchObject({ turn: 'b', reason: null, winner: null });
+  });
+
+  it('ends a game by checkmate, stalemate or repetition', () => {
+    expect(gameStatus(lineFromSan(['f3', 'e5', 'g4', 'Qh4#']))).toMatchObject({
+      reason: 'checkmate',
+      winner: 'b',
+    });
+    const stalemate = lineFromSan(
+      ['e3', 'a5', 'Qh5', 'Ra6', 'Qxa5', 'h5', 'h4', 'Rah6', 'Qxc7', 'f6', 'Qxd7+', 'Kf7'].concat([
+        'Qxb7',
+        'Qd3',
+        'Qxb8',
+        'Qh7',
+        'Qxc8',
+        'Kg6',
+        'Qe6',
+      ]),
+    );
+    expect(gameStatus(stalemate)).toMatchObject({ reason: 'stalemate', winner: null });
+    const shuffle = ['g1f3', 'g8f6', 'f3g1', 'f6g8'];
+    expect(gameStatus(shuffle).reason).toBeNull();
+    expect(gameStatus([...shuffle, ...shuffle])).toMatchObject({
+      reason: 'repetition',
+      winner: null,
+    });
+  });
+
+  it('rejects malformed and illegal game moves', () => {
+    expect(() => gameStatus(['e2-e4'])).toThrow('Invalid move format');
+    expect(() => gameStatus(['e2e5'])).toThrow();
   });
 });
