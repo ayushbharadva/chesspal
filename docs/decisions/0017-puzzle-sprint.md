@@ -16,17 +16,20 @@ Puzzle rounds are five careful puzzles with hints, retries and Back one move. Th
 - **Saved data:** finished runs (score, mistakes, why it ended, date), the latest 100, and the all-time best on its own so it outlasts its run. Older saves start with no runs; a save with runs but no best takes the best of its runs. A run in progress is never saved: leaving mid-run asks first, as in a game against the computer.
 - **Streak:** a run counts as a practice day once 5 puzzles are solved, so three quick slips do not keep a streak alive.
 - **Its own screen,** `src/app/sprint.tsx`, with the rules in `src/sprint/sprint.ts` and saved runs in `src/sprint/records.ts`. The round screen is built around hints, retries and Back one move, which a sprint does not have. It opens from a Puzzles tab row and starts from a Start card, so the clock begins only when the player is ready.
+- **See your misses.** The run keeps each missed puzzle, the third miss included, and the end card offers "See your misses (N)" when there are any. Each miss shows its goal, the answer on a still board with a green arrow on the player's moves (the opponent's reply has no arrow, so a second arrow colour cannot be misread; a ring marks where it lands), and the puzzle's explanation; longer puzzles step through with Previous move and Next move. The answer is shown straight away rather than offered as a retry, and the list is not saved, so it is gone once the player leaves or plays again. The code is in `src/components/sprint/sprint-misses.tsx`.
 - **`practiceDates` takes one object** with named lists, since sprints would have been its fifth list argument in a row.
 
 ## Consequences
 
 - A strong player meets real puzzles only after a minute or so of easy ones.
 - Puzzles repeat across runs. Each target rating has about 210 puzzles within 50 points on average (41 at the thinnest), so a regular player will see some again.
-- Losing the third life goes straight to the end card, without showing the right move for that puzzle.
+- Losing the third life goes straight to the end card, without showing the right move for that puzzle; "See your misses" shows it there.
+- A puzzle left unfinished when time runs out is not a miss, so its answer is not shown.
 
 ## Alternatives considered
 
 - **Lichess's 10-second penalty and combo time bonus:** more to explain to a beginner.
 - **Starting at the player's level:** gets strong players to real puzzles sooner, but makes best scores incomparable; the owner chose the same start for everyone.
 - **Putting missed puzzles into Review:** they would teach, but the owner chose to keep the sprint separate from careful practice for now.
-- **A no-timer or 5-minute mode, and reviewing missed puzzles after a run:** left for later.
+- **Trying a missed puzzle again before seeing the answer:** the owner chose to show the answer straight away.
+- **A no-timer or 5-minute mode:** left for later.

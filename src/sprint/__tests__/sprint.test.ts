@@ -85,12 +85,26 @@ describe('puzzle sprint', () => {
     expect(run).toMatchObject({ mistakes: 2, phase: 'missed' });
     run = wrong(nextPuzzle(run, first));
     expect(run).toMatchObject({ mistakes: 3, phase: 'over', endReason: 'mistakes' });
+    // Every miss is kept for the end card, the third included.
+    expect(run.missedIds).toEqual([puzzle.id, puzzle.id, puzzle.id]);
     expect(() => playSprintMove(run, puzzle.moves[0])).toThrow();
     expect(() => nextPuzzle(run, first)).toThrow();
   });
 
+  it('keeps misses in order, but not the puzzle left unfinished when time runs out', () => {
+    const [missedFirst, solved, missedSecond, unfinished] = puzzles.filter(
+      (candidate) => candidate.moves.length === 1,
+    );
+    let run = playSprintMove(runOn(missedFirst.id), 'a1a1');
+    run = playSprintMove({ ...run, puzzleIds: [solved.id], phase: 'solve' }, solved.moves[0]);
+    run = playSprintMove({ ...run, puzzleIds: [missedSecond.id], phase: 'solve' }, 'a1a1');
+    run = timeUp({ ...run, puzzleIds: [unfinished.id], phase: 'solve' });
+    expect(run.missedIds).toEqual([missedFirst.id, missedSecond.id]);
+  });
+
   it('ends when time runs out and shows the clock', () => {
     const run = startSprint(START, first);
+    expect(run.missedIds).toEqual([]);
     expect(remainingMs(run, START)).toBe(SPRINT_MS);
     expect(remainingMs(run, START + SPRINT_MS + 5000)).toBe(0);
     expect(timeUp(run)).toMatchObject({ phase: 'over', endReason: 'time' });

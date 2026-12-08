@@ -1285,6 +1285,13 @@ describe('puzzle sprint', () => {
     expect(screen.getByText("Time's up!")).toBeOnTheScreen();
     expect(screen.getByText('New best!')).toBeOnTheScreen();
     expect(useProgressStore.getState().sprintBest).toBe(1);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'See your misses (1)' }));
+    expect(screen.getByText('Miss 1 of 1')).toBeOnTheScreen();
+    expect(screen.getByText(second.goal)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Back to result' }));
+    expect(screen.getByText("Time's up!")).toBeOnTheScreen();
+
     await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
     expect(app.getPathname()).toBe('/puzzles');
     expect(screen.getByText('Best: 1')).toBeOnTheScreen();
