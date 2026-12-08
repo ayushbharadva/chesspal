@@ -10,6 +10,7 @@ import {
   PIECE_VALUES,
   type PieceType,
   playMove,
+  readPosition,
   type Square,
 } from '@/chess';
 import { type PlayGame } from '@/play/game';
@@ -25,7 +26,7 @@ export interface ReviewMoment {
   /** The position to show on the board. */
   fen: string;
   arrow: [Square, Square] | null;
-  /** A square to mark, such as the piece that was lost. */
+  /** A square to mark: red for a mistake, such as the piece that was lost; green for a good moment. */
   square: Square | null;
   text: string;
 }
@@ -92,7 +93,10 @@ function candidatesFor(
       severity: SEVERITY.checkmate,
       fen: after,
       arrow: arrowOf(uci),
-      square: null,
+      square:
+        readPosition(after).pieces.find(
+          (piece) => piece.type === 'k' && piece.color === turnOf(after),
+        )?.square ?? null,
       text: 'Checkmate! Well played.',
     });
     return { candidates, missed: new Set<string>() };
@@ -181,7 +185,7 @@ function candidatesFor(
       severity: gained,
       fen: after,
       arrow: arrowOf(uci),
-      square: null,
+      square: plies[index].to,
       text: `You won a ${PIECE_NAMES[captured]} for free.`,
     });
   }

@@ -76,6 +76,7 @@ describe('game review', () => {
         kind: 'won-piece',
         tone: 'good',
         moveNumber: 3,
+        square: 'd4',
         text: 'You won a knight for free.',
       }),
     });
@@ -98,6 +99,7 @@ describe('game review', () => {
         kind: 'checkmate',
         moveNumber: 4,
         arrow: ['h5', 'f7'],
+        square: 'e8',
         text: 'Checkmate! Well played.',
       }),
     });
