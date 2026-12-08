@@ -18,7 +18,7 @@ export function GameReview({
   game,
   onBack,
 }: {
-  game: Pick<PlayGame, 'moves' | 'playerColor'>;
+  game: Pick<PlayGame, 'moves' | 'playerColor' | 'startFen'>;
   onBack: () => void;
 }) {
   const [review, setReview] = useState<Review | null>(null);

@@ -1,9 +1,12 @@
 import { INITIAL_POSITION, lineFromSan } from '@/chess';
+import { wonPositionById } from '@/content/won-positions';
 import {
   canUndo,
   isPlayerTurn,
   newGame,
+  newPositionGame,
   playComputerMove,
+  POSITION_STRENGTH,
   playerMoveCount,
   playPlayerMove,
   resign,
@@ -27,6 +30,8 @@ describe('a game against the computer', () => {
       id: expect.stringMatching(/^game-1000-\w+$/),
       strength: 3,
       playerColor: 'w',
+      startFen: INITIAL_POSITION,
+      positionId: null,
       moves: [],
       fen: INITIAL_POSITION,
       undos: 0,
@@ -105,6 +110,24 @@ describe('a game against the computer', () => {
     const line = ['e2e4', 'e7e5', 'g1f3'];
     expect(playerMoveCount(play(newGame(1, 'w'), line))).toBe(2);
     expect(playerMoveCount(play(newGame(1, 'b'), line))).toBe(1);
+  });
+
+  it('starts a won position against the strongest computer, as the side to move', () => {
+    const blackQueen = wonPositionById['black-queen-against-pawns'];
+    const game = newPositionGame(blackQueen, new Date(1000));
+    expect(game).toMatchObject({
+      id: expect.stringMatching(/^position-1000-\w+$/),
+      strength: POSITION_STRENGTH,
+      playerColor: 'b',
+      startFen: blackQueen.fen,
+      positionId: blackQueen.id,
+      fen: blackQueen.fen,
+    });
+    expect(isPlayerTurn(game)).toBe(true);
+    const moved = play(game, ['d8d1', 'g1g2']);
+    expect(playerMoveCount(moved)).toBe(1);
+    expect(isPlayerTurn(moved)).toBe(true);
+    expect(undo(moved).fen).toBe(blackQueen.fen);
   });
 
   it('resigns as a loss for the player', () => {

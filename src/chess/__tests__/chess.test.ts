@@ -147,6 +147,17 @@ describe('drill boards', () => {
     });
   });
 
+  it('plays a game from any starting position', () => {
+    const backRank = '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1';
+    expect(gameStatus([], backRank)).toMatchObject({ fen: backRank, turn: 'w', reason: null });
+    expect(gameStatus(['a1a8'], backRank)).toMatchObject({ reason: 'checkmate', winner: 'w' });
+    // The position's own move counters carry on, so the 50-move rule can end it.
+    expect(gameStatus(['a1a2'], '8/8/4k3/8/8/2K5/8/R7 w - - 99 60').reason).toBe('fifty');
+    const blackFirst = '4k3/8/8/8/8/8/8/R3K3 b - - 0 1';
+    const shuffle = ['e8d8', 'e1d1', 'd8e8', 'd1e1'];
+    expect(gameStatus([...shuffle, ...shuffle], blackFirst).reason).toBe('repetition');
+  });
+
   it('rejects malformed and illegal game moves', () => {
     expect(() => gameStatus(['e2-e4'])).toThrow('Invalid move format');
     expect(() => gameStatus(['e2e5'])).toThrow();

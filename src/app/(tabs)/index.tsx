@@ -52,6 +52,7 @@ export default function HomeScreen() {
   const course = useProgressStore((state) => state.courseProgress);
   const gameResults = useProgressStore((state) => state.gameResults);
   const sprintRuns = useProgressStore((state) => state.sprintRuns);
+  const positionWins = useProgressStore((state) => state.positionWins);
   const startCourse = useProgressStore((state) => state.startCourse);
   const best = bestStars(course.results);
   const nextCourse = nextCourseLesson(best);
@@ -76,6 +77,7 @@ export default function HomeScreen() {
       courseResults: course.results,
       gameResults,
       sprintRuns,
+      positionWins,
     }),
     today,
   );

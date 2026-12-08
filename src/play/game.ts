@@ -6,7 +6,7 @@ import {
   readPosition,
 } from '@/chess';
 import { computerMove, type EngineSettings } from '@/chess/engine';
-import { type PuzzleLevel } from '@/content/types';
+import { type PuzzleLevel, type WonPosition } from '@/content/types';
 import { ENGINE_SETTINGS } from '@/play/strengths';
 
 export type GameEnd = GameEndReason | 'resigned';
@@ -16,7 +16,11 @@ export interface PlayGame {
   id: string;
   strength: PuzzleLevel;
   playerColor: ChessColor;
-  /** Every move from the starting position in UCI, kept so repetition can be detected. */
+  /** The normal start, or a won position to finish. */
+  startFen: string;
+  /** The won position being finished, or null for an ordinary game. */
+  positionId: string | null;
+  /** Every move from `startFen` in UCI, kept so repetition can be detected. */
   moves: readonly string[];
   fen: string;
   undos: number;
@@ -34,8 +38,27 @@ export function newGame(
     id: `game-${now.getTime()}-${Math.random().toString(36).slice(2, 8)}`,
     strength,
     playerColor: color === 'random' ? (random() < 0.5 ? 'w' : 'b') : color,
+    startFen: INITIAL_POSITION,
+    positionId: null,
     moves: [],
     fen: INITIAL_POSITION,
+    undos: 0,
+    result: null,
+  };
+}
+
+/** The strongest computer defends; the player is the side to move in the position. */
+export const POSITION_STRENGTH: PuzzleLevel = 5;
+
+export function newPositionGame(position: WonPosition, now = new Date()): PlayGame {
+  return {
+    id: `position-${now.getTime()}-${Math.random().toString(36).slice(2, 8)}`,
+    strength: POSITION_STRENGTH,
+    playerColor: readPosition(position.fen).turn,
+    startFen: position.fen,
+    positionId: position.id,
+    moves: [],
+    fen: position.fen,
     undos: 0,
     result: null,
   };
@@ -46,13 +69,13 @@ export function isPlayerTurn(game: PlayGame) {
 }
 
 /** Moves the player has made, counting from the first. */
-export function playerMoveCount(game: PlayGame) {
+export function playerMoveCount(game: Pick<PlayGame, 'moves' | 'playerColor' | 'startFen'>) {
   const half = game.moves.length / 2;
-  return game.playerColor === 'w' ? Math.ceil(half) : Math.floor(half);
+  return readPosition(game.startFen).turn === game.playerColor ? Math.ceil(half) : Math.floor(half);
 }
 
 function withMoves(game: PlayGame, moves: readonly string[]): PlayGame {
-  const status = gameStatus(moves);
+  const status = gameStatus(moves, game.startFen);
   return {
     ...game,
     moves,

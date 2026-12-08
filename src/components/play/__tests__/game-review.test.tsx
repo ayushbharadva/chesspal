@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
-import { lineFromSan } from '@/chess';
+import { INITIAL_POSITION, lineFromSan } from '@/chess';
 import { GameReview } from '@/components/play/game-review';
 
 jest.mock('@/sounds/play-sound', () => ({ playSound: jest.fn() }));
@@ -10,7 +10,12 @@ afterEach(() => jest.useRealTimers());
 
 async function showReview(san: string[], playerColor: 'w' | 'b' = 'w') {
   const onBack = jest.fn();
-  await render(<GameReview game={{ moves: lineFromSan(san), playerColor }} onBack={onBack} />);
+  await render(
+    <GameReview
+      game={{ moves: lineFromSan(san), playerColor, startFen: INITIAL_POSITION }}
+      onBack={onBack}
+    />,
+  );
   expect(screen.getByText('Looking over your game…')).toBeOnTheScreen();
   await act(() => jest.advanceTimersByTime(1));
   return onBack;
