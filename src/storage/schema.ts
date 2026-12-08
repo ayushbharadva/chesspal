@@ -7,6 +7,8 @@ import { lessonTarget, restartLesson } from '@/learning/lesson';
 import { PUZZLE_LEVELS, SKILL_THEMES } from '@/content/types';
 import { ROUTE_FORKS } from '@/daily-route/route';
 import { KEPT_GAMES } from '@/play/records';
+import { bestScore, KEPT_SPRINTS } from '@/sprint/records';
+import { SPRINT_LIVES } from '@/sprint/sprint';
 import {
   defaultSettings,
   emptyCourseProgress,
@@ -237,6 +239,24 @@ function gameResults(value: unknown) {
     )
   );
 }
+const SPRINT_ENDS = ['time', 'mistakes'];
+function sprintRuns(value: unknown) {
+  return (
+    Array.isArray(value) &&
+    value.length <= KEPT_SPRINTS &&
+    value.every(
+      (run: unknown) =>
+        record(run) &&
+        typeof run.id === 'string' &&
+        integer(run.score, 10_000) &&
+        integer(run.mistakes, SPRINT_LIVES) &&
+        SPRINT_ENDS.includes(String(run.endReason)) &&
+        validDate(run.dateKey) &&
+        typeof run.finishedAt === 'string' &&
+        Number.isFinite(Date.parse(run.finishedAt)),
+    )
+  );
+}
 function courseProgress(value: unknown) {
   if (!record(value) || !Array.isArray(value.results)) return false;
   // Results for lessons removed from the course are kept but ignored by the path.
@@ -299,6 +319,9 @@ export function validProgress(value: unknown): value is SavedProgress {
   if (value.routeRuns !== undefined && !routeRuns(value.routeRuns)) return false;
   if (value.courseProgress !== undefined && !courseProgress(value.courseProgress)) return false;
   if (value.gameResults !== undefined && !gameResults(value.gameResults)) return false;
+  if (value.sprintRuns !== undefined && !sprintRuns(value.sprintRuns)) return false;
+  if (value.sprintBest !== undefined && value.sprintBest !== null && !integer(value.sprintBest))
+    return false;
   if (value.settings !== undefined && !settings(value.settings)) return false;
   if (
     value.streakShownOn !== undefined &&
@@ -461,6 +484,8 @@ export function decodeProgress(raw: string) {
       routeRuns: state.routeRuns ?? [],
       courseProgress: courseProgressFor(state.courseProgress),
       gameResults: state.gameResults ?? [],
+      sprintRuns: state.sprintRuns ?? [],
+      sprintBest: state.sprintBest ?? bestScore(state.sprintRuns ?? []),
       settings: { ...defaultSettings(), ...state.settings },
       streakShownOn: state.streakShownOn ?? null,
     },

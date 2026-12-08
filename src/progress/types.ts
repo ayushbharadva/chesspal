@@ -1,6 +1,7 @@
 import { type CourseResult } from '@/course/path';
 import { type RouteRun } from '@/daily-route/route';
 import { type GameRecord } from '@/play/records';
+import { type SprintRecord } from '@/sprint/records';
 import { type PuzzleLevel, type SkillTheme } from '@/content/types';
 import { type Rung, type SkillProgressByLevel } from '@/skills/ladder';
 import { emptyVisionScores, type VisionScores } from '@/vision/coordinates';
@@ -135,6 +136,10 @@ export interface SavedProgress {
   courseProgress: CourseProgress;
   /** Finished games against the computer; a game in progress is never saved. */
   gameResults: GameRecord[];
+  /** Finished puzzle sprints; a sprint in progress is never saved. */
+  sprintRuns: SprintRecord[];
+  /** The highest sprint score ever, kept even after its run is dropped; null before the first run. */
+  sprintBest: number | null;
   settings: Settings;
   /** The last day the streak screen was shown, so it opens once a day. */
   streakShownOn: string | null;
@@ -154,6 +159,8 @@ export function emptyProgress(): SavedProgress {
     routeRuns: [],
     courseProgress: emptyCourseProgress(),
     gameResults: [],
+    sprintRuns: [],
+    sprintBest: null,
     settings: defaultSettings(),
     streakShownOn: null,
   };

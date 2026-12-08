@@ -1,17 +1,33 @@
 import { type CourseResult } from '@/course/path';
 import { countsAsPractice, type GameRecord } from '@/play/records';
 import { type Completion, type LessonAttempt } from '@/progress/types';
+import { type SprintRecord, sprintCountsAsPractice } from '@/sprint/records';
 
-export function practiceDates(
-  completions: Completion[],
-  lessons: LessonAttempt[],
-  courseResults: CourseResult[] = [],
-  gameResults: GameRecord[] = [],
-) {
-  const games = gameResults.filter(countsAsPractice);
+/** Everything that can make a day a practice day; leave out what does not apply. */
+export interface PracticeSources {
+  completions?: readonly Completion[];
+  lessons?: readonly LessonAttempt[];
+  courseResults?: readonly CourseResult[];
+  gameResults?: readonly GameRecord[];
+  sprintRuns?: readonly SprintRecord[];
+}
+
+export function practiceDates({
+  completions = [],
+  lessons = [],
+  courseResults = [],
+  gameResults = [],
+  sprintRuns = [],
+}: PracticeSources) {
   return [
     ...new Set(
-      [...completions, ...lessons, ...courseResults, ...games].map((item) => item.dateKey),
+      [
+        ...completions,
+        ...lessons,
+        ...courseResults,
+        ...gameResults.filter(countsAsPractice),
+        ...sprintRuns.filter(sprintCountsAsPractice),
+      ].map((item) => item.dateKey),
     ),
   ].sort();
 }

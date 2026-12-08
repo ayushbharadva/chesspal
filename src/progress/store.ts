@@ -10,6 +10,8 @@ import { type PuzzleLevel, type SkillTheme } from '@/content/types';
 import { branchForGuide } from '@/content/lessons';
 import { type PlayGame } from '@/play/game';
 import { addRecord, recordFor } from '@/play/records';
+import { addSprintRecord, sprintRecordFor } from '@/sprint/records';
+import { type SprintRun } from '@/sprint/sprint';
 import {
   answerLesson,
   beginLesson,
@@ -75,6 +77,7 @@ interface ProgressStore extends SavedProgress {
   recordVision: (side: ChessColor, score: number) => void;
   /** Saves a finished game once; a game still going is ignored. */
   recordGame: (game: PlayGame) => void;
+  recordSprint: (run: SprintRun) => void;
   answer: (move: string) => void;
   hint: () => void;
   reveal: () => void;
@@ -192,6 +195,14 @@ export const useProgressStore = create<ProgressStore>()(
       },
       recordGame(game) {
         if (game.result) set({ gameResults: addRecord(get().gameResults, recordFor(game)) });
+      },
+      recordSprint(run) {
+        if (run.phase !== 'over') return;
+        const { sprintRuns, sprintBest } = get();
+        set({
+          sprintRuns: addSprintRecord(sprintRuns, sprintRecordFor(run)),
+          sprintBest: Math.max(sprintBest ?? 0, run.solved),
+        });
       },
       answer(move) {
         const session = get().currentSession;
@@ -513,6 +524,8 @@ export const useProgressStore = create<ProgressStore>()(
         routeRuns,
         courseProgress,
         gameResults,
+        sprintRuns,
+        sprintBest,
         settings,
         streakShownOn,
       }) => ({
@@ -528,6 +541,8 @@ export const useProgressStore = create<ProgressStore>()(
         routeRuns,
         courseProgress,
         gameResults,
+        sprintRuns,
+        sprintBest,
         settings,
         streakShownOn,
       }),

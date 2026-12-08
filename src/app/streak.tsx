@@ -28,8 +28,9 @@ export default function StreakScreen() {
   const lessons = useProgressStore((state) => state.lessonProgress.attempts);
   const courseResults = useProgressStore((state) => state.courseProgress.results);
   const gameResults = useProgressStore((state) => state.gameResults);
+  const sprintRuns = useProgressStore((state) => state.sprintRuns);
   const streak = activityStreak(
-    practiceDates(completions, lessons, courseResults, gameResults),
+    practiceDates({ completions, lessons, courseResults, gameResults, sprintRuns }),
     today,
   );
   // Celebrate once as the screen opens after practice; opening it from Home stays quiet.
