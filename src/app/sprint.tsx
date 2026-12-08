@@ -11,6 +11,7 @@ import { Icon } from '@/components/icon';
 import { FadeIn } from '@/components/motion';
 import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
+import { SprintMisses } from '@/components/sprint/sprint-misses';
 import { Pill } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useHaptics } from '@/hooks/use-haptics';
@@ -50,6 +51,7 @@ export default function SprintScreen() {
   // The player's last move in a solved or missed puzzle, which the run itself does not keep.
   const [played, setPlayed] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [reviewingMisses, setReviewingMisses] = useState(false);
   const navigation = useNavigation();
   const haptic = useHaptics();
   const running = run !== null && run.phase !== 'over';
@@ -100,6 +102,7 @@ export default function SprintScreen() {
   function start() {
     setBestBefore(useProgressStore.getState().sprintBest);
     setPlayed(null);
+    setReviewingMisses(false);
     setNow(Date.now());
     setRun(startSprint());
   }
@@ -113,6 +116,13 @@ export default function SprintScreen() {
           {best !== null && <ThemedText type="smallBold">Best: {best}</ThemedText>}
           <Button icon="play" label="Start" onPress={start} />
         </Card>
+      </Screen>
+    );
+
+  if (run.phase === 'over' && reviewingMisses)
+    return (
+      <Screen>
+        <SprintMisses puzzleIds={run.missedIds} onBack={() => setReviewingMisses(false)} />
       </Screen>
     );
 
@@ -132,6 +142,14 @@ export default function SprintScreen() {
               <ThemedText themeColor="textSecondary">Best: {best}</ThemedText>
             )}
             <Button icon="play" label="Play again" onPress={start} />
+            {run.missedIds.length > 0 && (
+              <Button
+                variant="secondary"
+                icon="eye"
+                label={`See your misses (${run.missedIds.length})`}
+                onPress={() => setReviewingMisses(true)}
+              />
+            )}
             <Button variant="secondary" label="Done" onPress={() => router.back()} />
           </Card>
         </FadeIn>

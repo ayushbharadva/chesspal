@@ -22,6 +22,8 @@ export interface SprintRun {
   ply: number;
   solved: number;
   mistakes: number;
+  /** The puzzles missed so far, in order, to look over once the run ends. */
+  missedIds: readonly string[];
   phase: 'solve' | 'solved' | 'missed' | 'over';
   endReason: SprintEnd | null;
 }
@@ -58,6 +60,7 @@ export function startSprint(
     ply: 0,
     solved: 0,
     mistakes: 0,
+    missedIds: [],
     phase: 'solve',
     endReason: null,
   };
@@ -79,9 +82,10 @@ export function playSprintMove(
   // The opponent's reply is part of the puzzle, so a right move moves on two plies.
   if (result.correct) return { ...run, ply: run.ply + 2 };
   const mistakes = run.mistakes + 1;
+  const missedIds = [...run.missedIds, puzzle.id];
   return mistakes >= SPRINT_LIVES
-    ? { ...run, mistakes, phase: 'over', endReason: 'mistakes' }
-    : { ...run, mistakes, phase: 'missed' };
+    ? { ...run, mistakes, missedIds, phase: 'over', endReason: 'mistakes' }
+    : { ...run, mistakes, missedIds, phase: 'missed' };
 }
 
 /** After the short pause that follows a solved or missed puzzle. */
