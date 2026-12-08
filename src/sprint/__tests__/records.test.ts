@@ -56,6 +56,16 @@ describe('sprint records', () => {
     expect(state().sprintRuns).toEqual([expect.objectContaining({ id: run.id, score: 7 })]);
   });
 
+  it('keeps the all-time best after its run is dropped', () => {
+    expect(state().sprintBest).toBeNull();
+    state().recordSprint(finished(3));
+    expect(state().sprintBest).toBe(3);
+    state().recordSprint(finished(25));
+    for (let index = 0; index < KEPT_SPRINTS; index++) state().recordSprint(finished(4));
+    expect(bestScore(state().sprintRuns)).toBe(4);
+    expect(state().sprintBest).toBe(25);
+  });
+
   it('counts a run as a practice day once enough puzzles are solved', () => {
     state().recordSprint(finished(PRACTICE_SOLVES - 1));
     expect(practiceDates({ sprintRuns: state().sprintRuns })).toEqual([]);
@@ -64,10 +74,10 @@ describe('sprint records', () => {
   });
 
   it('loads saves from before sprints with no runs and rejects malformed ones', () => {
-    const { sprintRuns: _runs, ...older } = emptyProgress();
-    expect(decodeProgress(JSON.stringify({ state: older, version: 1 })).state.sprintRuns).toEqual(
-      [],
-    );
+    const { sprintRuns: _runs, sprintBest: _best, ...older } = emptyProgress();
+    const loaded = decodeProgress(JSON.stringify({ state: older, version: 1 })).state;
+    expect(loaded.sprintRuns).toEqual([]);
+    expect(loaded.sprintBest).toBeNull();
     state().recordSprint(finished(9));
     const saved = state().sprintRuns[0];
     const withRuns = { ...emptyProgress(), sprintRuns: [saved] };
@@ -87,5 +97,11 @@ describe('sprint records', () => {
       expect(validProgress({ ...emptyProgress(), sprintRuns: [{ ...saved, ...change }] })).toBe(
         false,
       );
+    expect(validProgress({ ...emptyProgress(), sprintBest: -2 })).toBe(false);
+    // A save with runs but no best yet takes the best of its runs.
+    const { sprintBest: _unset, ...runsOnly } = withRuns;
+    expect(decodeProgress(JSON.stringify({ state: runsOnly, version: 1 })).state.sprintBest).toBe(
+      9,
+    );
   });
 });

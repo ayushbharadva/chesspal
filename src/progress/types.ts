@@ -138,6 +138,8 @@ export interface SavedProgress {
   gameResults: GameRecord[];
   /** Finished puzzle sprints; a sprint in progress is never saved. */
   sprintRuns: SprintRecord[];
+  /** The highest sprint score ever, kept even after its run is dropped; null before the first run. */
+  sprintBest: number | null;
   settings: Settings;
   /** The last day the streak screen was shown, so it opens once a day. */
   streakShownOn: string | null;
@@ -158,6 +160,7 @@ export function emptyProgress(): SavedProgress {
     courseProgress: emptyCourseProgress(),
     gameResults: [],
     sprintRuns: [],
+    sprintBest: null,
     settings: defaultSettings(),
     streakShownOn: null,
   };

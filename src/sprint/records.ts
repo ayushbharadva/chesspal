@@ -33,7 +33,7 @@ export function addSprintRecord(records: readonly SprintRecord[], record: Sprint
   return [...records, record].slice(-KEPT_SPRINTS);
 }
 
-/** The highest score, or null before the first run. */
+/** The highest score among these runs, or null when there are none. */
 export function bestScore(records: readonly SprintRecord[]) {
   return records.length ? Math.max(...records.map((record) => record.score)) : null;
 }

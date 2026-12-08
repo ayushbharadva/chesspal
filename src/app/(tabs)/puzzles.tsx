@@ -29,6 +29,7 @@ export default function PuzzlesScreen() {
   const today = useLocalDate();
   const level = useProgressStore((state) => state.level) ?? 1;
   const rating = useProgressStore((state) => state.rating);
+  const sprintBest = useProgressStore((state) => state.sprintBest);
   const progress = useProgressStore((state) => state.skillProgress[level]);
   const attempts = useProgressStore((state) => state.attempts);
   const session = useProgressStore((state) => state.currentSession);
@@ -95,6 +96,12 @@ export default function PuzzlesScreen() {
             : `Today: ${skillById[routeTheme(today)].name}`
         }
         onPress={() => router.push('/daily-route')}
+      />
+      <ListRow
+        icon="timer"
+        title="Puzzle sprint"
+        detail={sprintBest === null ? '3 minutes, 3 lives' : `Best: ${sprintBest}`}
+        onPress={() => router.push('/sprint')}
       />
       <SectionTitle>Skills</SectionTitle>
       <Disclosure title="How skills work" icon="lightbulb">

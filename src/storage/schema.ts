@@ -7,7 +7,7 @@ import { lessonTarget, restartLesson } from '@/learning/lesson';
 import { PUZZLE_LEVELS, SKILL_THEMES } from '@/content/types';
 import { ROUTE_FORKS } from '@/daily-route/route';
 import { KEPT_GAMES } from '@/play/records';
-import { KEPT_SPRINTS } from '@/sprint/records';
+import { bestScore, KEPT_SPRINTS } from '@/sprint/records';
 import { SPRINT_LIVES } from '@/sprint/sprint';
 import {
   defaultSettings,
@@ -320,6 +320,8 @@ export function validProgress(value: unknown): value is SavedProgress {
   if (value.courseProgress !== undefined && !courseProgress(value.courseProgress)) return false;
   if (value.gameResults !== undefined && !gameResults(value.gameResults)) return false;
   if (value.sprintRuns !== undefined && !sprintRuns(value.sprintRuns)) return false;
+  if (value.sprintBest !== undefined && value.sprintBest !== null && !integer(value.sprintBest))
+    return false;
   if (value.settings !== undefined && !settings(value.settings)) return false;
   if (
     value.streakShownOn !== undefined &&
@@ -483,6 +485,7 @@ export function decodeProgress(raw: string) {
       courseProgress: courseProgressFor(state.courseProgress),
       gameResults: state.gameResults ?? [],
       sprintRuns: state.sprintRuns ?? [],
+      sprintBest: state.sprintBest ?? bestScore(state.sprintRuns ?? []),
       settings: { ...defaultSettings(), ...state.settings },
       streakShownOn: state.streakShownOn ?? null,
     },

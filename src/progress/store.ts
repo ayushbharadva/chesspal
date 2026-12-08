@@ -197,8 +197,12 @@ export const useProgressStore = create<ProgressStore>()(
         if (game.result) set({ gameResults: addRecord(get().gameResults, recordFor(game)) });
       },
       recordSprint(run) {
-        if (run.phase === 'over')
-          set({ sprintRuns: addSprintRecord(get().sprintRuns, sprintRecordFor(run)) });
+        if (run.phase !== 'over') return;
+        const { sprintRuns, sprintBest } = get();
+        set({
+          sprintRuns: addSprintRecord(sprintRuns, sprintRecordFor(run)),
+          sprintBest: Math.max(sprintBest ?? 0, run.solved),
+        });
       },
       answer(move) {
         const session = get().currentSession;
@@ -521,6 +525,7 @@ export const useProgressStore = create<ProgressStore>()(
         courseProgress,
         gameResults,
         sprintRuns,
+        sprintBest,
         settings,
         streakShownOn,
       }) => ({
@@ -537,6 +542,7 @@ export const useProgressStore = create<ProgressStore>()(
         courseProgress,
         gameResults,
         sprintRuns,
+        sprintBest,
         settings,
         streakShownOn,
       }),

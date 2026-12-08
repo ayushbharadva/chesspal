@@ -17,7 +17,9 @@ import {
   lessonKey,
   restartLesson,
 } from '@/learning/lesson';
-import { describeMove, INITIAL_POSITION, legalMoves, playMove } from '@/chess';
+import { describeMove, INITIAL_POSITION, legalMoves, playMove, readPosition } from '@/chess';
+import { checkPuzzleMove } from '@/content/validate';
+import { pickPuzzle } from '@/sprint/sprint';
 import { useColorSchemeName } from '@/hooks/use-theme';
 import { useProgressStore } from '@/progress/store';
 import { emptyProgress } from '@/progress/types';
@@ -1224,5 +1226,67 @@ describe('play the computer', () => {
     await act(() => finishSectionOne());
     await fireEvent.press(screen.getByRole('button', { name: 'Play the computer' }));
     expect(app.getPathname()).toBe('/play');
+  });
+});
+
+describe('puzzle sprint', () => {
+  afterEach(() => jest.restoreAllMocks());
+  const wait = (milliseconds: number) =>
+    act(() => {
+      jest.advanceTimersByTime(milliseconds);
+    });
+
+  async function solve(puzzleId: string) {
+    const { fen, moves } = puzzleById[puzzleId];
+    for (let ply = 0; ply < moves.length; ply += 2) {
+      await move(moves[ply]);
+      await replyPause();
+    }
+    return fen;
+  }
+
+  it('starts from the Puzzles tab, scores a solve, takes a life for a miss and saves the best', async () => {
+    // A fixed random number makes the sprint pick the first puzzle that fits each time.
+    jest.spyOn(Math, 'random').mockReturnValue(0);
+    const alert = jest.spyOn(Alert, 'alert');
+    const app = await renderApp('/puzzles');
+    expect(screen.getByText('3 minutes, 3 lives')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Puzzle sprint' }));
+    expect(app.getPathname()).toBe('/sprint');
+    await fireEvent.press(screen.getByRole('button', { name: 'Start' }));
+    expect(screen.getByLabelText('3:00 left, 3 of 3 lives, 0 solved')).toBeOnTheScreen();
+
+    const first = pickPuzzle(0, [], () => 0);
+    await solve(first);
+    expect(screen.getByText('Solved!')).toBeOnTheScreen();
+    expect(screen.getByText('1 solved')).toBeOnTheScreen();
+    await wait(400);
+
+    const second = puzzleById[pickPuzzle(1, [first], () => 0)];
+    expect(
+      screen.getByText(`${readPosition(second.fen).turn === 'w' ? 'White' : 'Black'} to move.`),
+    ).toBeOnTheScreen();
+    const wrong = legalMoves(second.fen).find(
+      (candidate) => !checkPuzzleMove(second, 0, candidate.uci).correct,
+    )!;
+    await move(wrong.uci);
+    expect(screen.getByText('Missed. The arrow shows the right move.')).toBeOnTheScreen();
+    expect(screen.getByLabelText(/, 2 of 3 lives, 1 solved$/)).toBeOnTheScreen();
+
+    await act(() => router.back());
+    expect(alert).toHaveBeenCalledWith(
+      'Leave this sprint?',
+      "It won't be saved.",
+      expect.any(Array),
+    );
+    expect(app.getPathname()).toBe('/sprint');
+
+    await wait(3 * 60 * 1000);
+    expect(screen.getByText("Time's up!")).toBeOnTheScreen();
+    expect(screen.getByText('New best!')).toBeOnTheScreen();
+    expect(useProgressStore.getState().sprintBest).toBe(1);
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    expect(app.getPathname()).toBe('/puzzles');
+    expect(screen.getByText('Best: 1')).toBeOnTheScreen();
   });
 });
