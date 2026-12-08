@@ -8,6 +8,8 @@ import { bestStars, lessonStatus, restartCourseRun, starsForSlips } from '@/cour
 import { recordRun, routeScore } from '@/daily-route/route';
 import { type PuzzleLevel, type SkillTheme } from '@/content/types';
 import { branchForGuide } from '@/content/lessons';
+import { type PlayGame } from '@/play/game';
+import { addRecord, recordFor } from '@/play/records';
 import {
   answerLesson,
   beginLesson,
@@ -71,6 +73,8 @@ interface ProgressStore extends SavedProgress {
   chooseRoute: (steep: boolean) => void;
   updateSettings: (patch: Partial<Settings>) => void;
   recordVision: (side: ChessColor, score: number) => void;
+  /** Saves a finished game once; a game still going is ignored. */
+  recordGame: (game: PlayGame) => void;
   answer: (move: string) => void;
   hint: () => void;
   reveal: () => void;
@@ -185,6 +189,9 @@ export const useProgressStore = create<ProgressStore>()(
       },
       recordVision(side, score) {
         set({ visionScores: recordScore(get().visionScores, side, score) });
+      },
+      recordGame(game) {
+        if (game.result) set({ gameResults: addRecord(get().gameResults, recordFor(game)) });
       },
       answer(move) {
         const session = get().currentSession;
@@ -505,6 +512,7 @@ export const useProgressStore = create<ProgressStore>()(
         visionScores,
         routeRuns,
         courseProgress,
+        gameResults,
         settings,
         streakShownOn,
       }) => ({
@@ -519,6 +527,7 @@ export const useProgressStore = create<ProgressStore>()(
         visionScores,
         routeRuns,
         courseProgress,
+        gameResults,
         settings,
         streakShownOn,
       }),

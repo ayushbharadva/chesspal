@@ -1,0 +1,95 @@
+import {
+  type ChessColor,
+  gameStatus,
+  type GameEndReason,
+  INITIAL_POSITION,
+  readPosition,
+} from '@/chess';
+import { computerMove, type EngineSettings } from '@/chess/engine';
+import { type PuzzleLevel } from '@/content/types';
+import { ENGINE_SETTINGS } from '@/play/strengths';
+
+export type GameEnd = GameEndReason | 'resigned';
+export type ColorChoice = ChessColor | 'random';
+
+export interface PlayGame {
+  id: string;
+  strength: PuzzleLevel;
+  playerColor: ChessColor;
+  /** Every move from the starting position in UCI, kept so repetition can be detected. */
+  moves: readonly string[];
+  fen: string;
+  undos: number;
+  /** Null while the game goes on; only a checkmate or a resignation has a winner. */
+  result: { winner: ChessColor | null; reason: GameEnd } | null;
+}
+
+export function newGame(
+  strength: PuzzleLevel,
+  color: ColorChoice,
+  random = Math.random,
+  now = new Date(),
+): PlayGame {
+  return {
+    id: `game-${now.getTime()}-${Math.random().toString(36).slice(2, 8)}`,
+    strength,
+    playerColor: color === 'random' ? (random() < 0.5 ? 'w' : 'b') : color,
+    moves: [],
+    fen: INITIAL_POSITION,
+    undos: 0,
+    result: null,
+  };
+}
+
+export function isPlayerTurn(game: PlayGame) {
+  return !game.result && readPosition(game.fen).turn === game.playerColor;
+}
+
+/** Moves the player has made, counting from the first. */
+export function playerMoveCount(game: PlayGame) {
+  const half = game.moves.length / 2;
+  return game.playerColor === 'w' ? Math.ceil(half) : Math.floor(half);
+}
+
+function withMoves(game: PlayGame, moves: readonly string[]): PlayGame {
+  const status = gameStatus(moves);
+  return {
+    ...game,
+    moves,
+    fen: status.fen,
+    result: status.reason ? { winner: status.winner, reason: status.reason } : null,
+  };
+}
+
+/** Plays the player's move; throws if it is illegal, not their turn, or the game is over. */
+export function playPlayerMove(game: PlayGame, move: string) {
+  if (!isPlayerTurn(game)) throw new Error("Not the player's turn");
+  return withMoves(game, [...game.moves, move]);
+}
+
+export function playComputerMove(
+  game: PlayGame,
+  choose: (fen: string, settings: EngineSettings) => string = computerMove,
+) {
+  if (game.result || isPlayerTurn(game)) throw new Error("Not the computer's turn");
+  return withMoves(game, [...game.moves, choose(game.fen, ENGINE_SETTINGS[game.strength])]);
+}
+
+/** Undo works on the player's turn once they have moved, and not after the game ends. */
+export function canUndo(game: PlayGame) {
+  return isPlayerTurn(game) && playerMoveCount(game) > 0;
+}
+
+/** Takes back the computer's reply and the player's move before it, so it is the player's turn again. */
+export function undo(game: PlayGame) {
+  if (!canUndo(game)) throw new Error('Nothing to undo');
+  return { ...withMoves(game, game.moves.slice(0, -2)), undos: game.undos + 1 };
+}
+
+export function resign(game: PlayGame): PlayGame {
+  if (game.result) throw new Error('The game is already over');
+  return {
+    ...game,
+    result: { winner: game.playerColor === 'w' ? 'b' : 'w', reason: 'resigned' },
+  };
+}
