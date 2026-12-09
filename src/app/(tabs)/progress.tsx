@@ -24,6 +24,7 @@ import { useProgressStore } from '@/progress/store';
 import { availableRungs, skillMastered } from '@/skills/ladder';
 import { strengthsAndWeaknesses, themeStats } from '@/skills/themes';
 import { activityStreak, bestActivityStreak } from '@/utils/date-key';
+import { TOTAL_TIERS } from '@/milestones/milestones';
 import { bestScore } from '@/vision/coordinates';
 import { useLocalDate } from '@/hooks/use-local-date';
 
@@ -78,6 +79,7 @@ export default function ProgressScreen() {
     skillMastered(skillProgress[level ?? 1]?.[theme], availableRungs(theme, level ?? 1)),
   ).length;
   const bestVision = bestScore(visionScores);
+  const earnedMilestones = useProgressStore((state) => state.earnedMilestones.length);
   const routeRuns = useProgressStore((state) => state.routeRuns);
   const routeBest = bestRun(routeRuns);
   const fromMemory = learning.filter(
@@ -99,6 +101,12 @@ export default function ProgressScreen() {
       <Card>
         <ActivityBar />
       </Card>
+      <ListRow
+        icon="trophy"
+        title="Milestones"
+        detail={`${earnedMilestones} of ${TOTAL_TIERS} earned`}
+        onPress={() => router.push('/milestones')}
+      />
 
       <SectionTitle>Learn</SectionTitle>
       <Card>

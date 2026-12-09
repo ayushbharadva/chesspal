@@ -18,7 +18,7 @@ import { Spacing } from '@/constants/theme';
 import { useHaptics } from '@/hooks/use-haptics';
 import { useMotionEnabled } from '@/hooks/use-motion';
 import { REPLY_PAUSE_MS } from '@/hooks/use-reply-pause';
-import { useStreakCelebration } from '@/hooks/use-streak-celebration';
+import { useCelebrations } from '@/hooks/use-celebrations';
 import {
   canUndo,
   type ColorChoice,
@@ -96,7 +96,7 @@ function GameBoard({ start, position }: { start: () => PlayGame; position?: WonP
     // Only the end of a game matters here; `haptic` is a new function every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game.result]);
-  useStreakCelebration(Boolean(game.result));
+  useCelebrations(Boolean(game.result));
 
   // A game in progress is never saved, so leaving it asks first.
   usePreventRemove(!game.result && game.moves.length > 0, ({ data }) =>

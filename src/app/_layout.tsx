@@ -13,6 +13,7 @@ import { StyleSheet, View } from 'react-native';
 import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { Colors, Fonts, Spacing } from '@/constants/theme';
+import { useMilestoneSync } from '@/hooks/use-milestone-sync';
 import { useReminderSync } from '@/hooks/use-reminder-sync';
 import { useColorSchemeName } from '@/hooks/use-theme';
 import { useProgressStore } from '@/progress/store';
@@ -24,6 +25,7 @@ export default function RootLayout() {
   const colors = Colors[schemeName];
   const storageIssue = useProgressStore((state) => state.storageIssue);
   useReminderSync();
+  useMilestoneSync();
   // If fonts fail to load, the app still renders with system fonts.
   const [fontsLoaded, fontError] = useFonts({
     Fraunces_600SemiBold,
@@ -78,6 +80,8 @@ export default function RootLayout() {
         <Stack.Screen name="sprint" options={{ title: 'Puzzle sprint' }} />
         <Stack.Screen name="engine-check" options={{ title: 'Engine speed check' }} />
         <Stack.Screen name="streak" options={{ headerShown: false, animation: 'fade' }} />
+        <Stack.Screen name="new-milestone" options={{ headerShown: false, animation: 'fade' }} />
+        <Stack.Screen name="milestones" options={{ title: 'Milestones' }} />
       </Stack>
       {storageIssue && (
         <View style={[styles.banner, { backgroundColor: colors.dangerSurface }]}>

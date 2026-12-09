@@ -16,7 +16,7 @@ import { Chip, Pill } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useHaptics } from '@/hooks/use-haptics';
 import { useReplyPause } from '@/hooks/use-reply-pause';
-import { useStreakCelebration } from '@/hooks/use-streak-celebration';
+import { useCelebrations } from '@/hooks/use-celebrations';
 import { useProgressStore } from '@/progress/store';
 import { CHIME_DELAY_MS, playSound } from '@/sounds/play-sound';
 import {
@@ -97,7 +97,7 @@ export default function SprintScreen() {
     // Only the end of a run matters here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
-  useStreakCelebration(phase === 'over');
+  useCelebrations(phase === 'over');
 
   // A run in progress is never saved, so leaving it asks first.
   usePreventRemove(running, ({ data }) =>

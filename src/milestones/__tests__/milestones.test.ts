@@ -1,7 +1,9 @@
 import { skills } from '@/content/skills';
 import { wonPositions } from '@/content/won-positions';
 import {
+  decodeEarned,
   earnedTier,
+  encodeEarned,
   knownEarned,
   MILESTONE_IDS,
   milestoneById,
@@ -101,5 +103,17 @@ describe('milestones', () => {
       { milestoneId: 'streak', tier: 0, dateKey: today },
     ] as unknown as EarnedMilestone[];
     expect(knownEarned([kept, ...gone])).toEqual([kept]);
+  });
+
+  it('passes earned tiers through a route and skips anything unknown', () => {
+    const earned = [
+      { milestoneId: 'puzzles-solved' as const, tier: 3 },
+      { milestoneId: 'streak' as const, tier: 1 },
+    ];
+    const text = encodeEarned(earned);
+    expect(text).toBe('puzzles-solved:3,streak:1');
+    expect(decodeEarned(text)).toEqual(earned);
+    expect(decodeEarned(`${text},retired:1,streak:9,streak:x`)).toEqual(earned);
+    expect(decodeEarned(undefined)).toEqual([]);
   });
 });

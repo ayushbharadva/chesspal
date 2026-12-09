@@ -18,9 +18,13 @@ import { useProgressStore } from '@/progress/store';
 import { CHIME_DELAY_MS, playSound } from '@/sounds/play-sound';
 import { activityStreak } from '@/utils/date-key';
 
-/** Opens from Home's streak pill, or with `celebrate` after the day's first finished practice. */
+/**
+ * Opens from Home's streak pill, or with `celebrate` after the day's first finished practice.
+ * With `milestones`, Continue leads on to the milestones that practice earned.
+ */
 export default function StreakScreen() {
-  const celebrate = useLocalSearchParams<{ celebrate?: string }>().celebrate === '1';
+  const params = useLocalSearchParams<{ celebrate?: string; milestones?: string }>();
+  const celebrate = params.celebrate === '1';
   const today = useLocalDate();
   const theme = useTheme();
   const haptic = useHaptics();
@@ -50,7 +54,16 @@ export default function StreakScreen() {
       footer={
         <Button
           label="Continue"
-          onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+          onPress={() =>
+            params.milestones
+              ? router.replace({
+                  pathname: '/new-milestone',
+                  params: { earned: params.milestones },
+                })
+              : router.canGoBack()
+                ? router.back()
+                : router.replace('/')
+          }
         />
       }>
       <View style={styles.hero} accessible accessibilityLabel={`${streak} day streak`}>

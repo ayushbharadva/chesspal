@@ -22,6 +22,7 @@ import {
 import { describeMove, INITIAL_POSITION, legalMoves, playMove, readPosition } from '@/chess';
 import * as engine from '@/chess/engine';
 import { checkPuzzleMove } from '@/content/validate';
+import { MILESTONES } from '@/milestones/milestones';
 import { reminderTimes } from '@/reminders/schedule';
 import { pickPuzzle } from '@/sprint/sprint';
 import { useColorSchemeName } from '@/hooks/use-theme';
@@ -42,6 +43,16 @@ jest.mock('@/constants/features', () => ({
   },
 }));
 
+/** Every milestone tier, so finishing practice in tests about other screens celebrates nothing. */
+function allMilestones() {
+  return MILESTONES.flatMap((milestone) =>
+    milestone.goals.map((_, index) => ({
+      milestoneId: milestone.id,
+      tier: index + 1,
+      dateKey: dateKey(),
+    })),
+  );
+}
 async function renderApp(initialUrl = '/') {
   const rendering = renderRouter('./src/app', { initialUrl });
   await rendering;
@@ -60,8 +71,9 @@ beforeEach(async () => {
     ...emptyProgress(),
     level: 1,
     rating: startingRating(1),
-    // Most tests are about other screens; the streak screen has its own test.
+    // Most tests are about other screens; the streak and milestone screens have their own tests.
     streakShownOn: dateKey(),
+    earnedMilestones: allMilestones(),
     hydrated: true,
     storageIssue: false,
   });
@@ -1231,6 +1243,122 @@ it('opens the streak screen from the streak pill on Home without marking a celeb
   expect(useProgressStore.getState().streakShownOn).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
   expect(app.getPathname()).toBe('/');
+});
+
+describe('milestones', () => {
+  const now = new Date();
+  function solvedBefore(count: number) {
+    return puzzles.slice(-count).map((puzzle, index) => ({
+      id: `earlier-${index}`,
+      puzzleId: puzzle.id,
+      independent: true,
+      dateKey: '2026-01-05',
+      completedAt: '2026-01-05T10:00:00Z',
+    }));
+  }
+  function allBut(milestoneId: string, tier: number) {
+    return allMilestones().filter((item) => item.milestoneId !== milestoneId || item.tier !== tier);
+  }
+  async function solveRound() {
+    await fireEvent.press(screen.getByRole('button', { name: 'Start puzzles' }));
+    for (let index = 0; index < 5; index += 1) {
+      const session = useProgressStore.getState().currentSession!;
+      const puzzle = puzzleById[session.puzzleIds[index]];
+      for (let ply = 0; ply < puzzle.moves.length; ply += 2) await move(puzzle.moves[ply]);
+      await fireEvent.press(
+        screen.getByRole('button', { name: index === 4 ? 'See results' : 'Next puzzle' }),
+      );
+    }
+  }
+
+  it('celebrates the milestone a round earns, then returns to the results', async () => {
+    useProgressStore.setState({
+      attempts: solvedBefore(9),
+      earnedMilestones: allBut('puzzles-solved', 1),
+    });
+    const app = await renderApp();
+    await solveRound();
+    expect(app.getPathname()).toBe('/new-milestone');
+    expect(screen.getByText('New milestone!')).toBeOnTheScreen();
+    expect(
+      screen.getByLabelText('Puzzle solver · 1 of 6. Solve 10 puzzles without help'),
+    ).toBeOnTheScreen();
+    expect(useProgressStore.getState().earnedMilestones).toHaveLength(40);
+    await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+    expect(app.getPathname()).toBe('/result');
+  });
+
+  it('shows the streak screen first, then the new milestones', async () => {
+    // Two earlier days of practice: today's round makes a 3-day streak and the 10th solve.
+    const earlierDays = [2, 1].map((daysAgo) =>
+      dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo)),
+    );
+    useProgressStore.setState({
+      streakShownOn: null,
+      attempts: solvedBefore(9),
+      completions: earlierDays.map((day) => ({
+        id: day,
+        dateKey: day,
+        total: 5,
+        independent: 5,
+        mode: 'daily' as const,
+      })),
+      earnedMilestones: allBut('puzzles-solved', 1).filter(
+        (item) => item.milestoneId !== 'streak' || item.tier !== 1,
+      ),
+    });
+    const app = await renderApp();
+    await solveRound();
+    expect(app.getPathname()).toBe('/streak');
+    expect(screen.getByLabelText('3 day streak')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+    expect(app.getPathname()).toBe('/new-milestone');
+    expect(screen.getByText('New milestones!')).toBeOnTheScreen();
+    expect(screen.getByText('Puzzle solver · 1 of 6')).toBeOnTheScreen();
+    expect(screen.getByText('Streak · 1 of 6')).toBeOnTheScreen();
+    expect(screen.getByText('Practice 3 days in a row')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+    expect(app.getPathname()).toBe('/result');
+  });
+
+  it('quietly saves milestones already reached when the app opens', async () => {
+    useProgressStore.setState({ attempts: solvedBefore(12), earnedMilestones: [] });
+    const app = await renderApp();
+    expect(app.getPathname()).toBe('/');
+    expect(useProgressStore.getState().earnedMilestones).toEqual([
+      { milestoneId: 'puzzles-solved', tier: 1, dateKey: dateKey(now) },
+    ]);
+  });
+
+  it('lists every milestone from Progress, earned first, with the next goal', async () => {
+    useProgressStore.setState({
+      attempts: solvedBefore(12),
+      sprintBests: { '3m': 31 },
+      earnedMilestones: [
+        { milestoneId: 'puzzles-solved', tier: 1, dateKey: dateKey(now) },
+        ...[1, 2, 3].map((tier) => ({
+          milestoneId: 'sprint' as const,
+          tier,
+          dateKey: dateKey(now),
+        })),
+      ],
+    });
+    const app = await renderApp('/progress');
+    await fireEvent.press(screen.getByRole('button', { name: 'Milestones' }));
+    expect(app.getPathname()).toBe('/milestones');
+    expect(screen.getByText('Earned 4 of 40.')).toBeOnTheScreen();
+    expect(
+      screen.getByLabelText('Puzzle solver, 1 of 6. Solve 50 puzzles without help, 12 / 50'),
+    ).toBeOnTheScreen();
+    expect(screen.getByLabelText('Puzzle sprint, 3 of 3. All done')).toBeOnTheScreen();
+    expect(
+      screen.getByLabelText('Puzzle rating, 0 of 4. Reach a puzzle rating of 700'),
+    ).toBeOnTheScreen();
+    const labels = screen
+      .getAllByLabelText(/ of \d+\./)
+      .map((element) => String(element.props.accessibilityLabel).split(',')[0]);
+    expect(labels.slice(0, 2)).toEqual(['Puzzle solver', 'Puzzle sprint']);
+  });
 });
 
 describe('play the computer', () => {
