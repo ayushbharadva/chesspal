@@ -2,17 +2,15 @@ import {
   canAvoidMateInOne,
   type ChessColor,
   describeMove,
-  freeCaptures,
   isSquareAttacked,
   matingMoves,
   PIECE_NAMES,
-  PIECE_VALUES,
-  type PieceType,
   playMove,
   readPosition,
   type Square,
 } from '@/chess';
 import { type PlayGame } from '@/play/game';
+import { bestFreeCapture, captureHolds, NOTABLE_VALUE, valueOf } from '@/play/material';
 
 export type ReviewKind =
   'allowed-mate' | 'missed-mate' | 'lost-piece' | 'missed-piece' | 'checkmate' | 'won-piece';
@@ -36,8 +34,6 @@ export interface GameReview {
   goodMoment: ReviewMoment | null;
 }
 
-/** Only minor pieces and up are worth pointing out; pawns come and go. */
-const NOTABLE_VALUE = 3;
 const MAXIMUM_MISTAKES = 3;
 const SEVERITY = { allowedMate: 200, missedMate: 100, checkmate: 100 };
 
@@ -50,22 +46,6 @@ type Ply = ReturnType<typeof playMove> & { before: string; uci: string };
 
 function arrowOf(uci: string): [Square, Square] {
   return [uci.slice(0, 2) as Square, uci.slice(2, 4) as Square];
-}
-
-function valueOf(piece: PieceType | undefined) {
-  return piece ? PIECE_VALUES[piece] : 0;
-}
-
-function bestFreeCapture(fen: string) {
-  return freeCaptures(fen).reduce<ReturnType<typeof freeCaptures>[number] | null>(
-    (best, capture) => (!best || valueOf(capture.piece) > valueOf(best.piece) ? capture : best),
-    null,
-  );
-}
-
-/** Whether taking this capture keeps the gain: no mate in reply and nothing as valuable hangs. */
-function captureHolds(fen: string, value: number) {
-  return matingMoves(fen).length === 0 && valueOf(bestFreeCapture(fen)?.piece) < value;
 }
 
 /**

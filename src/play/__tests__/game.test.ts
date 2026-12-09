@@ -1,6 +1,7 @@
 import { INITIAL_POSITION, lineFromSan } from '@/chess';
 import { wonPositionById } from '@/content/won-positions';
 import {
+  canTakeBack,
   canUndo,
   isPlayerTurn,
   newGame,
@@ -10,6 +11,7 @@ import {
   playerMoveCount,
   playPlayerMove,
   resign,
+  takeBack,
   undo,
   type PlayGame,
 } from '@/play/game';
@@ -35,6 +37,7 @@ describe('a game against the computer', () => {
       moves: [],
       fen: INITIAL_POSITION,
       undos: 0,
+      takeBacks: 0,
       result: null,
     });
     expect(newGame(3, 'random', () => 0.2).playerColor).toBe('w');
@@ -98,6 +101,27 @@ describe('a game against the computer', () => {
     expect(canUndo(asBlack)).toBe(false);
     expect(() => undo(asBlack)).toThrow('Nothing to undo');
     expect(undo(play(asBlack, ['e7e5', 'g1f3'])).moves).toEqual(['e2e4']);
+  });
+
+  it("takes back only the player's move, before the computer replies", () => {
+    const asWhite = newGame(3, 'w');
+    expect(canTakeBack(asWhite)).toBe(false);
+    const moved = playPlayerMove(asWhite, 'e2e4');
+    expect(canTakeBack(moved)).toBe(true);
+    expect(takeBack(moved)).toMatchObject({
+      moves: [],
+      fen: INITIAL_POSITION,
+      undos: 0,
+      takeBacks: 1,
+    });
+    expect(canTakeBack(play(moved, ['e7e5']))).toBe(false);
+    // As Black, the computer's opening move is never taken back.
+    const asBlack = play(newGame(3, 'b'), ['e2e4']);
+    expect(canTakeBack(asBlack)).toBe(false);
+    expect(() => takeBack(asBlack)).toThrow('Nothing to take back');
+    expect(takeBack(play(asBlack, ['e7e5'])).moves).toEqual(['e2e4']);
+    const lost = play(newGame(2, 'w'), lineFromSan(['f3', 'e5', 'g4', 'Qh4#']));
+    expect(canTakeBack(lost)).toBe(false);
   });
 
   it('allows no undo once the game is over', () => {

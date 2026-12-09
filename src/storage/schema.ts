@@ -329,7 +329,8 @@ function settings(value: unknown) {
     typeof value.haptics === 'boolean' &&
     (value.sounds === undefined || typeof value.sounds === 'boolean') &&
     (value.pieceSet === undefined || PIECE_SETS.some((set) => set === value.pieceSet)) &&
-    (value.reminder === undefined || reminder(value.reminder))
+    (value.reminder === undefined || reminder(value.reminder)) &&
+    (value.coach === undefined || typeof value.coach === 'boolean')
   );
 }
 function reminder(value: unknown) {

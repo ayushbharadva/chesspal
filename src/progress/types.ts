@@ -125,6 +125,8 @@ export interface Settings {
   sounds: boolean;
   pieceSet: PieceSetId;
   reminder: ReminderSetting;
+  /** Warns about a big mistake in a game before the computer replies. */
+  coach: boolean;
 }
 export function defaultSettings(): Settings {
   return {
@@ -133,6 +135,7 @@ export function defaultSettings(): Settings {
     sounds: true,
     pieceSet: 'classic',
     reminder: { enabled: false, hour: 19, minute: 0 },
+    coach: true,
   };
 }
 
