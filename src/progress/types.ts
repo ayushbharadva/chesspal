@@ -1,6 +1,7 @@
 import { type CourseResult } from '@/course/path';
 import { type RouteRun } from '@/daily-route/route';
 import { type GameRecord } from '@/play/records';
+import { type EarnedMilestone } from '@/milestones/milestones';
 import { type PositionWin } from '@/play/position-wins';
 import { type SprintRecord } from '@/sprint/records';
 import { DEFAULT_SPRINT_MODE, type SprintMode } from '@/sprint/sprint';
@@ -159,6 +160,8 @@ export interface SavedProgress {
   sprintMode: SprintMode;
   /** Won positions finished with checkmate; tries that fell short are not saved. */
   positionWins: PositionWin[];
+  /** Milestone tiers earned, each kept for good once reached. */
+  earnedMilestones: EarnedMilestone[];
   settings: Settings;
   /** The last day the streak screen was shown, so it opens once a day. */
   streakShownOn: string | null;
@@ -182,6 +185,7 @@ export function emptyProgress(): SavedProgress {
     sprintBests: {},
     sprintMode: DEFAULT_SPRINT_MODE,
     positionWins: [],
+    earnedMilestones: [],
     settings: defaultSettings(),
     streakShownOn: null,
   };
