@@ -22,6 +22,7 @@ Offline chess practice and opening guides for beginners who already know the rul
 - **Apply the idea:** six original exercises use unfamiliar positions. Try the stated goal, see its explanation after answering, and return for delayed recall.
 - **Next step:** Home helps you restart an unfinished lesson, return for a due recall, or apply an opening idea in a new position.
 - **Progress:** independent and assisted puzzle solves and lesson recalls, practiced guides, activity and streaks. Completed lessons count toward activity alongside workouts. Rounds continue from the puzzle you reached; a puzzle or lesson left part-way starts again from its beginning, keeping any help used.
+- **Milestones:** ten goals with levels, such as puzzles solved without help, streaks and wins against the computer; Progress shows what's earned and the next goal, and a screen celebrates each new one.
 - **Recall:** scheduled reviews return after a delay, including puzzles previously solved independently. Workouts mix due reviews with fresh practice.
 - **Daily challenge:** five themed puzzles a day; twice you pick a normal or a hard puzzle, scored against your own usual score.
 - **Sound effects:** quiet wooden sounds for moves, captures, checks and checkmates, plus soft tones for solves and mistakes.

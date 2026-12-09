@@ -8,6 +8,8 @@ import { bestStars, lessonStatus, restartCourseRun, starsForSlips } from '@/cour
 import { recordRun, routeScore } from '@/daily-route/route';
 import { type PuzzleLevel, type SkillTheme } from '@/content/types';
 import { branchForGuide } from '@/content/lessons';
+import { milestoneValues } from '@/milestones/measure';
+import { type EarnedMilestone, newlyEarned } from '@/milestones/milestones';
 import { type PlayGame } from '@/play/game';
 import { addRecord, recordFor } from '@/play/records';
 import { addPositionWin, positionWinFor } from '@/play/position-wins';
@@ -109,6 +111,8 @@ interface ProgressStore extends SavedProgress {
   /** Leaving a Learn lesson part-way: it starts again from step 1. */
   leaveCourse: () => void;
   markStreakShown: (day: string) => void;
+  /** Saves every milestone tier now reached and returns the ones that are new. */
+  awardMilestones: (today: string) => EarnedMilestone[];
 }
 
 export const useProgressStore = create<ProgressStore>()(
@@ -519,6 +523,12 @@ export const useProgressStore = create<ProgressStore>()(
       markStreakShown(day) {
         set({ streakShownOn: day });
       },
+      awardMilestones(today) {
+        const state = get();
+        const earned = newlyEarned(milestoneValues(state), state.earnedMilestones, today);
+        if (earned.length) set({ earnedMilestones: [...state.earnedMilestones, ...earned] });
+        return earned;
+      },
     }),
     {
       name: PROGRESS_KEY,
@@ -541,6 +551,7 @@ export const useProgressStore = create<ProgressStore>()(
         sprintBests,
         sprintMode,
         positionWins,
+        earnedMilestones,
         settings,
         streakShownOn,
       }) => ({
@@ -560,6 +571,7 @@ export const useProgressStore = create<ProgressStore>()(
         sprintBests,
         sprintMode,
         positionWins,
+        earnedMilestones,
         settings,
         streakShownOn,
       }),

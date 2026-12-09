@@ -15,7 +15,7 @@ import { skillById } from '@/content/skills';
 import { RoutePath } from '@/components/route-path';
 import { bestRun, ROUTE_MAX_SCORE, routePar, routeScore, routeSteps } from '@/daily-route/route';
 import { Spacing } from '@/constants/theme';
-import { useStreakCelebration } from '@/hooks/use-streak-celebration';
+import { useCelebrations } from '@/hooks/use-celebrations';
 import { useProgressStore } from '@/progress/store';
 import {
   availableRungs,
@@ -37,7 +37,7 @@ export default function ResultScreen() {
   const routeRuns = useProgressStore((state) => state.routeRuns);
   const rating = useProgressStore((state) => state.rating);
   const insight = useMemo(() => strengthsAndWeaknesses(attempts, puzzleById), [attempts]);
-  useStreakCelebration(session?.phase === 'complete');
+  useCelebrations(session?.phase === 'complete');
   if (session?.phase !== 'complete')
     return (
       <Screen>

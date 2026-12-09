@@ -18,7 +18,8 @@ const LEVEL_FLOORS: readonly [PuzzleLevel, number][] = [
 ];
 /** A new rating sits in the middle of its level's band. */
 const LEVEL_STARTS: Record<PuzzleLevel, number> = { 1: 550, 2: 850, 3: 1150, 4: 1450, 5: 1750 };
-const PROVISIONAL_PUZZLES = 20;
+/** Rated puzzles before the rating settles: it moves faster until then. */
+export const PROVISIONAL_PUZZLES = 20;
 const PROVISIONAL_K = 40;
 const SETTLED_K = 20;
 const MIN_RATING = 100;

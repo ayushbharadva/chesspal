@@ -6,6 +6,7 @@ import { restartCourseRun } from '@/course/path';
 import { lessonTarget, restartLesson } from '@/learning/lesson';
 import { PUZZLE_LEVELS, SKILL_THEMES } from '@/content/types';
 import { ROUTE_FORKS } from '@/daily-route/route';
+import { knownEarned } from '@/milestones/milestones';
 import { KEPT_GAMES } from '@/play/records';
 import { KEPT_POSITION_WINS } from '@/play/position-wins';
 import { bestScore, KEPT_SPRINTS } from '@/sprint/records';
@@ -284,6 +285,20 @@ function positionWins(value: unknown) {
     )
   );
 }
+// Checked loosely, so a save never fails over a milestone since removed; decoding drops those.
+function earnedMilestones(value: unknown) {
+  return (
+    Array.isArray(value) &&
+    value.length <= 1_000 &&
+    value.every(
+      (item: unknown) =>
+        record(item) &&
+        typeof item.milestoneId === 'string' &&
+        integer(item.tier, 100) &&
+        validDate(item.dateKey),
+    )
+  );
+}
 function courseProgress(value: unknown) {
   if (!record(value) || !Array.isArray(value.results)) return false;
   // Results for lessons removed from the course are kept but ignored by the path.
@@ -357,6 +372,8 @@ export function validProgress(value: unknown): value is SavedProgress {
   if (value.gameResults !== undefined && !gameResults(value.gameResults)) return false;
   if (value.sprintRuns !== undefined && !sprintRuns(value.sprintRuns)) return false;
   if (value.positionWins !== undefined && !positionWins(value.positionWins)) return false;
+  if (value.earnedMilestones !== undefined && !earnedMilestones(value.earnedMilestones))
+    return false;
   const legacy = value as { sprintBest?: unknown };
   if (legacy.sprintBest !== undefined && legacy.sprintBest !== null && !integer(legacy.sprintBest))
     return false;
@@ -538,6 +555,8 @@ export function decodeProgress(raw: string) {
         (legacyThreeMinute === null ? {} : { [DEFAULT_SPRINT_MODE]: legacyThreeMinute }),
       sprintMode: state.sprintMode ?? DEFAULT_SPRINT_MODE,
       positionWins: state.positionWins ?? [],
+      // Saves from before milestones earn theirs quietly at the next launch.
+      earnedMilestones: knownEarned(state.earnedMilestones ?? []),
       settings: { ...defaultSettings(), ...state.settings },
       streakShownOn: state.streakShownOn ?? null,
     },
