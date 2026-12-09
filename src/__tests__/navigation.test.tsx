@@ -71,9 +71,10 @@ beforeEach(async () => {
     ...emptyProgress(),
     level: 1,
     rating: startingRating(1),
-    // Most tests are about other screens; the streak and milestone screens have their own tests.
+    // Most tests are about other screens; the streak, milestone and coach tests turn these back on.
     streakShownOn: dateKey(),
     earnedMilestones: allMilestones(),
+    settings: { ...emptyProgress().settings, coach: false },
     hydrated: true,
     storageIssue: false,
   });
@@ -862,7 +863,7 @@ describe('settings', () => {
       sounds: false,
       pieceSet: 'modern',
       reminder: { enabled: false, hour: 19, minute: 0 },
-      coach: true,
+      coach: false,
     });
   });
 
@@ -1460,6 +1461,87 @@ describe('play the computer', () => {
     await act(() => finishSectionOne());
     await fireEvent.press(screen.getByRole('button', { name: 'Play the computer' }));
     expect(app.getPathname()).toBe('/play');
+  });
+});
+
+describe('coach', () => {
+  function turnCoachOn() {
+    const { settings } = useProgressStore.getState();
+    useProgressStore.setState({ settings: { ...settings, coach: true } });
+  }
+
+  it('warns before a move that allows checkmate and takes it back', async () => {
+    turnCoachOn();
+    const reply = jest
+      .spyOn(engine, 'computerMove')
+      .mockReturnValueOnce('e7e5')
+      .mockReturnValueOnce('d8h4');
+    try {
+      await renderApp('/game?strength=1&color=w');
+      await move('f2f3');
+      await replyPause();
+      await move('g2g4');
+      expect(screen.getByText('Coach')).toBeOnTheScreen();
+      expect(screen.getByText('This lets the computer checkmate you.')).toBeOnTheScreen();
+      await replyPause();
+      expect(reply).toHaveBeenCalledTimes(1);
+      await fireEvent.press(screen.getByRole('button', { name: 'Take back' }));
+      expect(screen.getByText('Your move.')).toBeOnTheScreen();
+      expect(screen.getByTestId('square-g2')).toHaveProp('accessibilityLabel', 'g2, white pawn');
+      // A move that allows mate is warned about every time.
+      await move('g2g4');
+      expect(screen.getByText('This lets the computer checkmate you.')).toBeOnTheScreen();
+      await fireEvent.press(screen.getByRole('button', { name: 'Play on' }));
+      await replyPause();
+      expect(screen.getByText('You lost')).toBeOnTheScreen();
+      expect(useProgressStore.getState().gameResults).toEqual([
+        expect.objectContaining({ outcome: 'loss', reason: 'checkmate', undos: 0 }),
+      ]);
+    } finally {
+      reply.mockRestore();
+    }
+  });
+
+  it('lets the player play on after a warning about a free piece', async () => {
+    turnCoachOn();
+    const reply = jest
+      .spyOn(engine, 'computerMove')
+      .mockReturnValueOnce('d7d6')
+      .mockReturnValueOnce('c8g4');
+    try {
+      await renderApp('/game?strength=1&color=w');
+      await move('e2e4');
+      await replyPause();
+      await move('d1g4');
+      expect(screen.getByText('Your queen on g4 can be taken for free.')).toBeOnTheScreen();
+      await fireEvent.press(screen.getByRole('button', { name: 'Play on' }));
+      expect(screen.queryByText('Coach')).toBeNull();
+      await replyPause();
+      expect(screen.getByText('Your move.')).toBeOnTheScreen();
+      expect(screen.getByTestId('square-g4')).toHaveProp('accessibilityLabel', 'g4, black bishop');
+    } finally {
+      reply.mockRestore();
+    }
+  });
+
+  it('stays quiet when switched off on the Play tab', async () => {
+    turnCoachOn();
+    const reply = jest.spyOn(engine, 'computerMove').mockReturnValueOnce('d7d6');
+    try {
+      await renderApp('/play');
+      const coachSwitch = screen.getByRole('switch', { name: 'Coach' });
+      expect(coachSwitch).toHaveProp('value', true);
+      await fireEvent(coachSwitch, 'valueChange', false);
+      expect(useProgressStore.getState().settings.coach).toBe(false);
+      await fireEvent.press(screen.getByRole('button', { name: 'Start game' }));
+      await move('e2e4');
+      await replyPause();
+      await move('d1g4');
+      expect(screen.queryByText('Coach')).toBeNull();
+      expect(screen.getByText('Thinking…')).toBeOnTheScreen();
+    } finally {
+      reply.mockRestore();
+    }
   });
 });
 

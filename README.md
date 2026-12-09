@@ -14,6 +14,7 @@ Offline chess practice and opening guides for beginners who already know the rul
 - **Skills:** a concept card and three rounds per theme (warm-up, at your level, an unlabeled test). Clear a round with four of five solved without help.
 - **Strengths and weaknesses:** your strongest theme and the one worth practicing, on Results and Progress; your daily round includes the weaker one.
 - **Play the computer:** full games at five strengths, as White, Black or a random colour, with undo; wins, losses and draws show on Progress.
+- **Live coaching:** while you play the computer, a coach warns you before you leave a piece free, walk into checkmate or miss one; take the move back or play on. Switch it off on the Play tab.
 - **Finish the win:** start from 20 positions where you're already winning and checkmate the strongest computer; each one you finish gets a tick.
 - **Puzzle sprint:** solve as many puzzles as you can in 1, 2, 3 or 5 minutes, or with no timer, with 3 lives, starting easy and getting harder; your best score for each length is kept, and you can look over the ones you missed.
 - **Game review:** after a game, up to three of your biggest mistakes and your best moment, each on the board with one plain line; only facts the rules prove, never engine guesses.
