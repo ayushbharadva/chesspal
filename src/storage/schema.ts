@@ -9,7 +9,7 @@ import { ROUTE_FORKS } from '@/daily-route/route';
 import { KEPT_GAMES } from '@/play/records';
 import { KEPT_POSITION_WINS } from '@/play/position-wins';
 import { bestScore, KEPT_SPRINTS } from '@/sprint/records';
-import { SPRINT_LIVES } from '@/sprint/sprint';
+import { DEFAULT_SPRINT_MODE, SPRINT_LIVES, SPRINT_MODES } from '@/sprint/sprint';
 import {
   defaultSettings,
   emptyCourseProgress,
@@ -240,7 +240,16 @@ function gameResults(value: unknown) {
     )
   );
 }
-const SPRINT_ENDS = ['time', 'mistakes'];
+const SPRINT_ENDS = ['time', 'mistakes', 'all-solved'];
+function sprintMode(value: unknown) {
+  return SPRINT_MODES.some((option) => option.mode === value);
+}
+function sprintBests(value: unknown) {
+  return (
+    record(value) &&
+    Object.entries(value).every(([mode, best]) => sprintMode(mode) && integer(best, 100_000))
+  );
+}
 function sprintRuns(value: unknown) {
   return (
     Array.isArray(value) &&
@@ -249,6 +258,8 @@ function sprintRuns(value: unknown) {
       (run: unknown) =>
         record(run) &&
         typeof run.id === 'string' &&
+        // Runs saved before there were modes have none.
+        (run.mode === undefined || sprintMode(run.mode)) &&
         integer(run.score, 10_000) &&
         integer(run.mistakes, SPRINT_LIVES) &&
         SPRINT_ENDS.includes(String(run.endReason)) &&
@@ -346,8 +357,11 @@ export function validProgress(value: unknown): value is SavedProgress {
   if (value.gameResults !== undefined && !gameResults(value.gameResults)) return false;
   if (value.sprintRuns !== undefined && !sprintRuns(value.sprintRuns)) return false;
   if (value.positionWins !== undefined && !positionWins(value.positionWins)) return false;
-  if (value.sprintBest !== undefined && value.sprintBest !== null && !integer(value.sprintBest))
+  const legacy = value as { sprintBest?: unknown };
+  if (legacy.sprintBest !== undefined && legacy.sprintBest !== null && !integer(legacy.sprintBest))
     return false;
+  if (value.sprintBests !== undefined && !sprintBests(value.sprintBests)) return false;
+  if (value.sprintMode !== undefined && !sprintMode(value.sprintMode)) return false;
   if (value.settings !== undefined && !settings(value.settings)) return false;
   if (
     value.streakShownOn !== undefined &&
@@ -484,7 +498,15 @@ export function decodeProgress(raw: string) {
   const envelope: unknown = JSON.parse(raw);
   if (!record(envelope) || envelope.version !== 1 || !validProgress(envelope.state))
     throw new Error('Invalid saved progress');
-  const { state } = envelope;
+  // Saves from before sprint modes kept one best, which was always for 3 minutes.
+  const { sprintBest: legacyBest, ...state } = envelope.state as SavedProgress & {
+    sprintBest?: number | null;
+  };
+  const runs = (state.sprintRuns ?? []).map((run) => ({
+    ...run,
+    mode: run.mode ?? DEFAULT_SPRINT_MODE,
+  }));
+  const legacyThreeMinute = legacyBest ?? bestScore(runs, DEFAULT_SPRINT_MODE);
   const skill = state.currentSession?.skill;
   // Skill rounds saved before levels were recorded were played at the saved level.
   const saved = state.currentSession && {
@@ -510,8 +532,11 @@ export function decodeProgress(raw: string) {
       routeRuns: state.routeRuns ?? [],
       courseProgress: courseProgressFor(state.courseProgress),
       gameResults: state.gameResults ?? [],
-      sprintRuns: state.sprintRuns ?? [],
-      sprintBest: state.sprintBest ?? bestScore(state.sprintRuns ?? []),
+      sprintRuns: runs,
+      sprintBests:
+        state.sprintBests ??
+        (legacyThreeMinute === null ? {} : { [DEFAULT_SPRINT_MODE]: legacyThreeMinute }),
+      sprintMode: state.sprintMode ?? DEFAULT_SPRINT_MODE,
       positionWins: state.positionWins ?? [],
       settings: { ...defaultSettings(), ...state.settings },
       streakShownOn: state.streakShownOn ?? null,

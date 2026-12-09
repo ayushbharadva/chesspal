@@ -21,6 +21,7 @@ import {
   type SkillProgress,
 } from '@/skills/ladder';
 import { strengthsAndWeaknesses } from '@/skills/themes';
+import { sprintModeLabel } from '@/sprint/sprint';
 import { bestScore } from '@/vision/coordinates';
 import { reviewQueue } from '@/workout/review';
 import { ROUND_SIZE } from '@/workout/session';
@@ -29,7 +30,8 @@ export default function PuzzlesScreen() {
   const today = useLocalDate();
   const level = useProgressStore((state) => state.level) ?? 1;
   const rating = useProgressStore((state) => state.rating);
-  const sprintBest = useProgressStore((state) => state.sprintBest);
+  const sprintMode = useProgressStore((state) => state.sprintMode);
+  const sprintBest = useProgressStore((state) => state.sprintBests[state.sprintMode]);
   const progress = useProgressStore((state) => state.skillProgress[level]);
   const attempts = useProgressStore((state) => state.attempts);
   const session = useProgressStore((state) => state.currentSession);
@@ -100,7 +102,11 @@ export default function PuzzlesScreen() {
       <ListRow
         icon="timer"
         title="Puzzle sprint"
-        detail={sprintBest === null ? '3 minutes, 3 lives' : `Best: ${sprintBest}`}
+        detail={
+          sprintBest === undefined
+            ? '1 to 5 minutes, or no timer'
+            : `Best: ${sprintBest} · ${sprintModeLabel(sprintMode)}`
+        }
         onPress={() => router.push('/sprint')}
       />
       <SectionTitle>Skills</SectionTitle>

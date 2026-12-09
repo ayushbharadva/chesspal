@@ -1429,11 +1429,14 @@ describe('puzzle sprint', () => {
     jest.spyOn(Math, 'random').mockReturnValue(0);
     const alert = jest.spyOn(Alert, 'alert');
     const app = await renderApp('/puzzles');
-    expect(screen.getByText('3 minutes, 3 lives')).toBeOnTheScreen();
+    expect(screen.getByText('1 to 5 minutes, or no timer')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Puzzle sprint' }));
     expect(app.getPathname()).toBe('/sprint');
+    expect(screen.getByRole('button', { name: 'Sprint length: 3 min' })).toBeSelected();
+    await fireEvent.press(screen.getByRole('button', { name: 'Sprint length: 1 min' }));
+    expect(screen.getByRole('button', { name: 'Sprint length: 1 min' })).toBeSelected();
     await fireEvent.press(screen.getByRole('button', { name: 'Start' }));
-    expect(screen.getByLabelText('3:00 left, 3 of 3 lives, 0 solved')).toBeOnTheScreen();
+    expect(screen.getByLabelText('1:00 left, 3 of 3 lives, 0 solved')).toBeOnTheScreen();
 
     const first = pickPuzzle(0, [], () => 0);
     await solve(first);
@@ -1460,10 +1463,10 @@ describe('puzzle sprint', () => {
     );
     expect(app.getPathname()).toBe('/sprint');
 
-    await wait(3 * 60 * 1000);
+    await wait(60 * 1000);
     expect(screen.getByText("Time's up!")).toBeOnTheScreen();
     expect(screen.getByText('New best!')).toBeOnTheScreen();
-    expect(useProgressStore.getState().sprintBest).toBe(1);
+    expect(useProgressStore.getState().sprintBests).toEqual({ '1m': 1 });
 
     await fireEvent.press(screen.getByRole('button', { name: 'See your misses (1)' }));
     expect(screen.getByText('Miss 1 of 1')).toBeOnTheScreen();
@@ -1473,6 +1476,35 @@ describe('puzzle sprint', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
     expect(app.getPathname()).toBe('/puzzles');
+    expect(screen.getByText('Best: 1 · 1 min')).toBeOnTheScreen();
+    // The Start card opens on the length picked last time.
+    await fireEvent.press(screen.getByRole('button', { name: 'Puzzle sprint' }));
+    expect(screen.getByRole('button', { name: 'Sprint length: 1 min' })).toBeSelected();
     expect(screen.getByText('Best: 1')).toBeOnTheScreen();
+  });
+
+  it('runs with no timer until the third miss', async () => {
+    jest.spyOn(Math, 'random').mockReturnValue(0);
+    await renderApp('/sprint');
+    await fireEvent.press(screen.getByRole('button', { name: 'Sprint length: No timer' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Start' }));
+    expect(screen.getByLabelText('No timer, 3 of 3 lives, 0 solved')).toBeOnTheScreen();
+    await wait(10 * 60 * 1000);
+    expect(screen.getByLabelText('No timer, 3 of 3 lives, 0 solved')).toBeOnTheScreen();
+
+    const used: string[] = [];
+    for (let miss = 0; miss < 3; miss++) {
+      const puzzle = puzzleById[pickPuzzle(used.length, used, () => 0)];
+      used.push(puzzle.id);
+      const wrong = legalMoves(puzzle.fen).find(
+        (candidate) => !checkPuzzleMove(puzzle, 0, candidate.uci).correct,
+      )!;
+      await move(wrong.uci);
+      await wait(1000);
+    }
+    expect(screen.getByText('Out of lives')).toBeOnTheScreen();
+    expect(screen.getByText('Best: 0 · No timer')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'See your misses (3)' })).toBeOnTheScreen();
+    expect(useProgressStore.getState().sprintBests).toEqual({ untimed: 0 });
   });
 });

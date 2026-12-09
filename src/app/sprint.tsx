@@ -12,7 +12,7 @@ import { FadeIn } from '@/components/motion';
 import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
 import { SprintMisses } from '@/components/sprint/sprint-misses';
-import { Pill } from '@/components/ui';
+import { Chip, Pill } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useHaptics } from '@/hooks/use-haptics';
 import { useReplyPause } from '@/hooks/use-reply-pause';
@@ -26,6 +26,9 @@ import {
   playSprintMove,
   remainingMs,
   SPRINT_LIVES,
+  SPRINT_MODES,
+  type SprintMode,
+  sprintModeLabel,
   type SprintRun,
   startSprint,
   timeUp,
@@ -43,11 +46,13 @@ function toSquares(move: string): { from: Square; to: Square } {
 }
 
 export default function SprintScreen() {
-  const best = useProgressStore((state) => state.sprintBest);
+  const mode = useProgressStore((state) => state.sprintMode);
+  const bests = useProgressStore((state) => state.sprintBests);
+  const setSprintMode = useProgressStore((state) => state.setSprintMode);
   const recordSprint = useProgressStore((state) => state.recordSprint);
   const [run, setRun] = useState<SprintRun | null>(null);
   // The best before this run, so the end card can say "New best!".
-  const [bestBefore, setBestBefore] = useState(best);
+  const [bestBefore, setBestBefore] = useState<number | null>(null);
   // The player's last move in a solved or missed puzzle, which the run itself does not keep.
   const [played, setPlayed] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -55,6 +60,7 @@ export default function SprintScreen() {
   const navigation = useNavigation();
   const haptic = useHaptics();
   const running = run !== null && run.phase !== 'over';
+  const timed = run?.deadline != null;
   const replying = useReplyPause(
     `${run?.id}:${run?.puzzleIds.length}`,
     run?.ply ?? 0,
@@ -62,14 +68,16 @@ export default function SprintScreen() {
   );
 
   useEffect(() => {
-    if (!running) return;
+    if (!running || !timed) return;
     const timer = setInterval(() => {
       const current = Date.now();
       setNow(current);
-      setRun((latest) => (latest && current >= latest.deadline ? timeUp(latest) : latest));
+      setRun((latest) =>
+        latest && latest.deadline !== null && current >= latest.deadline ? timeUp(latest) : latest,
+      );
     }, CLOCK_TICK_MS);
     return () => clearInterval(timer);
-  }, [running]);
+  }, [running, timed]);
 
   const phase = run?.phase;
   useEffect(() => {
@@ -99,25 +107,40 @@ export default function SprintScreen() {
     ]),
   );
 
-  function start() {
-    setBestBefore(useProgressStore.getState().sprintBest);
+  function start(chosen: SprintMode) {
+    setBestBefore(useProgressStore.getState().sprintBests[chosen] ?? null);
     setPlayed(null);
     setReviewingMisses(false);
     setNow(Date.now());
-    setRun(startSprint());
+    setRun(startSprint(chosen));
   }
 
-  if (!run)
+  if (!run) {
+    const best = bests[mode];
     return (
       <Screen>
         <Card>
-          <ThemedText type="subtitle">3 minutes, 3 lives.</ThemedText>
-          <ThemedText themeColor="textSecondary">Puzzles get harder as you go.</ThemedText>
-          {best !== null && <ThemedText type="smallBold">Best: {best}</ThemedText>}
-          <Button icon="play" label="Start" onPress={start} />
+          <ThemedText type="subtitle" accessibilityRole="header">
+            How long?
+          </ThemedText>
+          <View style={styles.modes}>
+            {SPRINT_MODES.map((option) => (
+              <Chip
+                key={option.mode}
+                label={option.label}
+                selected={option.mode === mode}
+                accessibilityLabel={`Sprint length: ${option.label}`}
+                onPress={() => setSprintMode(option.mode)}
+              />
+            ))}
+          </View>
+          <ThemedText themeColor="textSecondary">3 lives. Puzzles get harder as you go.</ThemedText>
+          {best !== undefined && <ThemedText type="smallBold">Best: {best}</ThemedText>}
+          <Button icon="play" label="Start" onPress={() => start(mode)} />
         </Card>
       </Screen>
     );
+  }
 
   if (run.phase === 'over' && reviewingMisses)
     return (
@@ -128,20 +151,28 @@ export default function SprintScreen() {
 
   if (run.phase === 'over') {
     const newBest = run.solved > 0 && run.solved > (bestBefore ?? 0);
+    const title =
+      run.endReason === 'time'
+        ? "Time's up!"
+        : run.endReason === 'all-solved'
+          ? 'You solved them all!'
+          : 'Out of lives';
     return (
       <Screen>
         <FadeIn>
           <Card>
             <ThemedText type="headline" accessibilityRole="header">
-              {run.endReason === 'time' ? "Time's up!" : 'Out of lives'}
+              {title}
             </ThemedText>
             <ThemedText type="title">{run.solved} solved</ThemedText>
             {newBest ? (
               <Pill tone="success" icon="trophy" label="New best!" />
             ) : (
-              <ThemedText themeColor="textSecondary">Best: {best}</ThemedText>
+              <ThemedText themeColor="textSecondary">
+                Best: {bests[run.mode] ?? run.solved} · {sprintModeLabel(run.mode)}
+              </ThemedText>
             )}
-            <Button icon="play" label="Play again" onPress={start} />
+            <Button icon="play" label="Play again" onPress={() => start(run.mode)} />
             {run.missedIds.length > 0 && (
               <Button
                 variant="secondary"
@@ -170,7 +201,8 @@ export default function SprintScreen() {
       : undefined;
   const missed = run.phase === 'missed';
   const left = remainingMs(run, now);
-  const clock = formatClock(left);
+  const clock = left === null ? 'No timer' : formatClock(left);
+  const warning = left !== null && left <= WARNING_MS;
   const lives = SPRINT_LIVES - run.mistakes;
   const side = readPosition(puzzle.fen).turn === 'w' ? 'White' : 'Black';
 
@@ -179,10 +211,15 @@ export default function SprintScreen() {
       <View
         style={styles.header}
         accessible
-        accessibilityLabel={`${clock} left, ${lives} of ${SPRINT_LIVES} lives, ${run.solved} solved`}>
+        accessibilityLabel={`${left === null ? clock : `${clock} left`}, ${lives} of ${SPRINT_LIVES} lives, ${run.solved} solved`}>
         <View style={styles.clock}>
-          <Icon name="timer" color={left <= WARNING_MS ? 'danger' : 'text'} />
-          <ThemedText type="subtitle" themeColor={left <= WARNING_MS ? 'danger' : 'text'}>
+          <Icon
+            name="timer"
+            color={warning ? 'danger' : left === null ? 'textSecondary' : 'text'}
+          />
+          <ThemedText
+            type="subtitle"
+            themeColor={warning ? 'danger' : left === null ? 'textSecondary' : 'text'}>
             {clock}
           </ThemedText>
         </View>
@@ -241,4 +278,5 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   clock: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   lives: { flexDirection: 'row', gap: Spacing.one },
+  modes: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
 });

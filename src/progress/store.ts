@@ -12,7 +12,7 @@ import { type PlayGame } from '@/play/game';
 import { addRecord, recordFor } from '@/play/records';
 import { addPositionWin, positionWinFor } from '@/play/position-wins';
 import { addSprintRecord, sprintRecordFor } from '@/sprint/records';
-import { type SprintRun } from '@/sprint/sprint';
+import { type SprintMode, type SprintRun } from '@/sprint/sprint';
 import {
   answerLesson,
   beginLesson,
@@ -79,6 +79,7 @@ interface ProgressStore extends SavedProgress {
   /** Saves a finished game once; a game still going is ignored. */
   recordGame: (game: PlayGame) => void;
   recordSprint: (run: SprintRun) => void;
+  setSprintMode: (mode: SprintMode) => void;
   answer: (move: string) => void;
   hint: () => void;
   reveal: () => void;
@@ -204,11 +205,17 @@ export const useProgressStore = create<ProgressStore>()(
       },
       recordSprint(run) {
         if (run.phase !== 'over') return;
-        const { sprintRuns, sprintBest } = get();
+        const { sprintRuns, sprintBests } = get();
         set({
           sprintRuns: addSprintRecord(sprintRuns, sprintRecordFor(run)),
-          sprintBest: Math.max(sprintBest ?? 0, run.solved),
+          sprintBests: {
+            ...sprintBests,
+            [run.mode]: Math.max(sprintBests[run.mode] ?? 0, run.solved),
+          },
         });
+      },
+      setSprintMode(mode) {
+        set({ sprintMode: mode });
       },
       answer(move) {
         const session = get().currentSession;
@@ -531,7 +538,8 @@ export const useProgressStore = create<ProgressStore>()(
         courseProgress,
         gameResults,
         sprintRuns,
-        sprintBest,
+        sprintBests,
+        sprintMode,
         positionWins,
         settings,
         streakShownOn,
@@ -549,7 +557,8 @@ export const useProgressStore = create<ProgressStore>()(
         courseProgress,
         gameResults,
         sprintRuns,
-        sprintBest,
+        sprintBests,
+        sprintMode,
         positionWins,
         settings,
         streakShownOn,
