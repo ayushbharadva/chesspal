@@ -1,7 +1,18 @@
 import { puzzleById, puzzles as allPuzzles, type Puzzle } from '@/content';
 import { checkPuzzleMove } from '@/content/validate';
 
-export const SPRINT_MS = 3 * 60 * 1000;
+export type SprintMode = '1m' | '2m' | '3m' | '5m' | 'untimed';
+
+/** Each run length the player can pick; null means no timer. */
+export const SPRINT_MODES: readonly { mode: SprintMode; label: string; ms: number | null }[] = [
+  { mode: '1m', label: '1 min', ms: 60_000 },
+  { mode: '2m', label: '2 min', ms: 120_000 },
+  { mode: '3m', label: '3 min', ms: 180_000 },
+  { mode: '5m', label: '5 min', ms: 300_000 },
+  { mode: 'untimed', label: 'No timer', ms: null },
+];
+/** The mode before a player picks one, and the mode of runs saved before there were modes. */
+export const DEFAULT_SPRINT_MODE: SprintMode = '3m';
 export const SPRINT_LIVES = 3;
 /** The first puzzle's rating; each later puzzle is aimed this many points higher. */
 export const FIRST_RATING = 400;
@@ -9,13 +20,18 @@ export const RATING_STEP = 35;
 /** How far from the target a puzzle may be, before the window widens by the same amount again. */
 const RATING_WINDOW = 50;
 
-export type SprintEnd = 'time' | 'mistakes';
+export type SprintEnd = 'time' | 'mistakes' | 'all-solved';
+
+export function sprintModeLabel(mode: SprintMode) {
+  return SPRINT_MODES.find((option) => option.mode === mode)!.label;
+}
 
 /** A run in progress; it lives only on the sprint screen and is never saved. */
 export interface SprintRun {
   id: string;
-  /** When time runs out, in milliseconds since 1970. */
-  deadline: number;
+  mode: SprintMode;
+  /** When time runs out, in milliseconds since 1970; null with no timer. */
+  deadline: number | null;
   /** Every puzzle shown so far; the last one is on the board. */
   puzzleIds: readonly string[];
   /** How far into the current puzzle's moves the player is. */
@@ -26,6 +42,10 @@ export interface SprintRun {
   missedIds: readonly string[];
   phase: 'solve' | 'solved' | 'missed' | 'over';
   endReason: SprintEnd | null;
+}
+
+function msFor(mode: SprintMode) {
+  return SPRINT_MODES.find((option) => option.mode === mode)!.ms;
 }
 
 export function targetRating(index: number) {
@@ -49,13 +69,16 @@ export function pickPuzzle(
 }
 
 export function startSprint(
+  mode: SprintMode,
   now = Date.now(),
   random = Math.random,
   puzzles: readonly Puzzle[] = allPuzzles,
 ): SprintRun {
+  const ms = msFor(mode);
   return {
     id: `sprint-${now}-${Math.random().toString(36).slice(2, 8)}`,
-    deadline: now + SPRINT_MS,
+    mode,
+    deadline: ms === null ? null : now + ms,
     puzzleIds: [pickPuzzle(0, [], random, puzzles)],
     ply: 0,
     solved: 0,
@@ -96,12 +119,16 @@ export function nextPuzzle(
 ): SprintRun {
   if (run.phase !== 'solved' && run.phase !== 'missed')
     throw new Error('The puzzle is not finished');
+  // Only a long run with no timer could ever get here.
+  if (run.puzzleIds.length >= puzzles.length)
+    return { ...run, phase: 'over', endReason: 'all-solved' };
   const id = pickPuzzle(run.puzzleIds.length, run.puzzleIds, random, puzzles);
   return { ...run, puzzleIds: [...run.puzzleIds, id], ply: 0, phase: 'solve' };
 }
 
+/** Time left, or null for a run with no timer. */
 export function remainingMs(run: SprintRun, now = Date.now()) {
-  return Math.max(0, run.deadline - now);
+  return run.deadline === null ? null : Math.max(0, run.deadline - now);
 }
 
 export function timeUp(run: SprintRun): SprintRun {

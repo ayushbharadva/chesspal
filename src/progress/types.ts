@@ -3,6 +3,7 @@ import { type RouteRun } from '@/daily-route/route';
 import { type GameRecord } from '@/play/records';
 import { type PositionWin } from '@/play/position-wins';
 import { type SprintRecord } from '@/sprint/records';
+import { DEFAULT_SPRINT_MODE, type SprintMode } from '@/sprint/sprint';
 import { type PuzzleLevel, type SkillTheme } from '@/content/types';
 import { type Rung, type SkillProgressByLevel } from '@/skills/ladder';
 import { emptyVisionScores, type VisionScores } from '@/vision/coordinates';
@@ -152,8 +153,10 @@ export interface SavedProgress {
   gameResults: GameRecord[];
   /** Finished puzzle sprints; a sprint in progress is never saved. */
   sprintRuns: SprintRecord[];
-  /** The highest sprint score ever, kept even after its run is dropped; null before the first run. */
-  sprintBest: number | null;
+  /** The highest sprint score ever in each mode, kept even after its run is dropped. */
+  sprintBests: Partial<Record<SprintMode, number>>;
+  /** The sprint length last picked, so the Start card opens on it. */
+  sprintMode: SprintMode;
   /** Won positions finished with checkmate; tries that fell short are not saved. */
   positionWins: PositionWin[];
   settings: Settings;
@@ -176,7 +179,8 @@ export function emptyProgress(): SavedProgress {
     courseProgress: emptyCourseProgress(),
     gameResults: [],
     sprintRuns: [],
-    sprintBest: null,
+    sprintBests: {},
+    sprintMode: DEFAULT_SPRINT_MODE,
     positionWins: [],
     settings: defaultSettings(),
     streakShownOn: null,

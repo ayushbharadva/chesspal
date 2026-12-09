@@ -1463,7 +1463,7 @@ describe('puzzle sprint', () => {
     await wait(3 * 60 * 1000);
     expect(screen.getByText("Time's up!")).toBeOnTheScreen();
     expect(screen.getByText('New best!')).toBeOnTheScreen();
-    expect(useProgressStore.getState().sprintBest).toBe(1);
+    expect(useProgressStore.getState().sprintBests).toEqual({ '3m': 1 });
 
     await fireEvent.press(screen.getByRole('button', { name: 'See your misses (1)' }));
     expect(screen.getByText('Miss 1 of 1')).toBeOnTheScreen();

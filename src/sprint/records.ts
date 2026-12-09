@@ -1,9 +1,10 @@
-import { type SprintEnd, type SprintRun } from '@/sprint/sprint';
+import { type SprintEnd, type SprintMode, type SprintRun } from '@/sprint/sprint';
 import { dateKey } from '@/utils/date-key';
 
 /** A finished sprint as saved on the phone. */
 export interface SprintRecord {
   id: string;
+  mode: SprintMode;
   score: number;
   mistakes: number;
   endReason: SprintEnd;
@@ -20,6 +21,7 @@ export function sprintRecordFor(run: SprintRun, now = new Date()): SprintRecord 
   if (run.phase !== 'over' || !run.endReason) throw new Error('The sprint is not over');
   return {
     id: run.id,
+    mode: run.mode,
     score: run.solved,
     mistakes: run.mistakes,
     endReason: run.endReason,
@@ -33,9 +35,10 @@ export function addSprintRecord(records: readonly SprintRecord[], record: Sprint
   return [...records, record].slice(-KEPT_SPRINTS);
 }
 
-/** The highest score among these runs, or null when there are none. */
-export function bestScore(records: readonly SprintRecord[]) {
-  return records.length ? Math.max(...records.map((record) => record.score)) : null;
+/** The highest score among these runs in one mode, or null when there are none. */
+export function bestScore(records: readonly SprintRecord[], mode: SprintMode) {
+  const scores = records.filter((record) => record.mode === mode).map((record) => record.score);
+  return scores.length ? Math.max(...scores) : null;
 }
 
 export function sprintCountsAsPractice(record: SprintRecord) {

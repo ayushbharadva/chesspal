@@ -7,7 +7,8 @@ import {
   pickPuzzle,
   playSprintMove,
   remainingMs,
-  SPRINT_MS,
+  SPRINT_MODES,
+  sprintModeLabel,
   type SprintRun,
   startSprint,
   targetRating,
@@ -19,16 +20,17 @@ const first = () => 0;
 const START = Date.parse('2026-12-08T10:00:00Z');
 
 function runOn(puzzleId: string, changes: Partial<SprintRun> = {}): SprintRun {
-  return { ...startSprint(START, first), puzzleIds: [puzzleId], ...changes };
+  return { ...startSprint('3m', START, first), puzzleIds: [puzzleId], ...changes };
 }
 
 describe('puzzle sprint', () => {
   it('aims each puzzle a little higher, starting easy', () => {
     expect([0, 1, 20, 42].map(targetRating)).toEqual([400, 435, 1100, 1870]);
-    const run = startSprint(START, first);
+    const run = startSprint('3m', START, first);
     expect(currentPuzzle(run).rating).toBeLessThanOrEqual(450);
     expect(run).toMatchObject({
-      deadline: START + SPRINT_MS,
+      mode: '3m',
+      deadline: START + 180_000,
       solved: 0,
       mistakes: 0,
       phase: 'solve',
@@ -103,14 +105,14 @@ describe('puzzle sprint', () => {
   });
 
   it('ends when time runs out and shows the clock', () => {
-    const run = startSprint(START, first);
+    const run = startSprint('3m', START, first);
     expect(run.missedIds).toEqual([]);
-    expect(remainingMs(run, START)).toBe(SPRINT_MS);
-    expect(remainingMs(run, START + SPRINT_MS + 5000)).toBe(0);
+    expect(remainingMs(run, START)).toBe(180_000);
+    expect(remainingMs(run, START + 185_000)).toBe(0);
     expect(timeUp(run)).toMatchObject({ phase: 'over', endReason: 'time' });
     const outOfLives = { ...run, phase: 'over' as const, endReason: 'mistakes' as const };
     expect(timeUp(outOfLives)).toBe(outOfLives);
-    expect([SPRINT_MS, 161_000, 160_001, 9_000, 1, 0].map(formatClock)).toEqual([
+    expect([180_000, 161_000, 160_001, 9_000, 1, 0].map(formatClock)).toEqual([
       '3:00',
       '2:41',
       '2:41',
@@ -118,5 +120,32 @@ describe('puzzle sprint', () => {
       '0:01',
       '0:00',
     ]);
+  });
+
+  it('sets the clock from the mode, and has none with no timer', () => {
+    expect(
+      SPRINT_MODES.map(({ mode }) => {
+        const deadline = startSprint(mode, START, first).deadline;
+        return deadline === null ? null : deadline - START;
+      }),
+    ).toEqual([60_000, 120_000, 180_000, 300_000, null]);
+    const untimed = startSprint('untimed', START, first);
+    expect(remainingMs(untimed, START + 10 * 60_000)).toBeNull();
+    expect(sprintModeLabel('untimed')).toBe('No timer');
+    expect(sprintModeLabel('1m')).toBe('1 min');
+  });
+
+  it('ends a run once every puzzle has been used', () => {
+    const tiny = puzzles.filter((puzzle) => puzzle.moves.length === 1).slice(0, 2);
+    let run = startSprint('untimed', START, first, tiny);
+    run = playSprintMove(run, currentPuzzle(run).moves[0]);
+    run = nextPuzzle(run, first, tiny);
+    expect(run.puzzleIds).toHaveLength(2);
+    run = playSprintMove(run, currentPuzzle(run).moves[0]);
+    expect(nextPuzzle(run, first, tiny)).toMatchObject({
+      phase: 'over',
+      endReason: 'all-solved',
+      solved: 2,
+    });
   });
 });

@@ -21,6 +21,7 @@ import { useProgressStore } from '@/progress/store';
 import { CHIME_DELAY_MS, playSound } from '@/sounds/play-sound';
 import {
   currentPuzzle,
+  DEFAULT_SPRINT_MODE,
   formatClock,
   nextPuzzle,
   playSprintMove,
@@ -43,7 +44,8 @@ function toSquares(move: string): { from: Square; to: Square } {
 }
 
 export default function SprintScreen() {
-  const best = useProgressStore((state) => state.sprintBest);
+  // Step 2 adds the mode picker; until then every run is 3 minutes.
+  const best = useProgressStore((state) => state.sprintBests[DEFAULT_SPRINT_MODE] ?? null);
   const recordSprint = useProgressStore((state) => state.recordSprint);
   const [run, setRun] = useState<SprintRun | null>(null);
   // The best before this run, so the end card can say "New best!".
@@ -66,7 +68,9 @@ export default function SprintScreen() {
     const timer = setInterval(() => {
       const current = Date.now();
       setNow(current);
-      setRun((latest) => (latest && current >= latest.deadline ? timeUp(latest) : latest));
+      setRun((latest) =>
+        latest && latest.deadline !== null && current >= latest.deadline ? timeUp(latest) : latest,
+      );
     }, CLOCK_TICK_MS);
     return () => clearInterval(timer);
   }, [running]);
@@ -100,11 +104,11 @@ export default function SprintScreen() {
   );
 
   function start() {
-    setBestBefore(useProgressStore.getState().sprintBest);
+    setBestBefore(useProgressStore.getState().sprintBests[DEFAULT_SPRINT_MODE] ?? null);
     setPlayed(null);
     setReviewingMisses(false);
     setNow(Date.now());
-    setRun(startSprint());
+    setRun(startSprint(DEFAULT_SPRINT_MODE));
   }
 
   if (!run)
@@ -169,7 +173,7 @@ export default function SprintScreen() {
       ? toSquares(puzzle.moves[shownPly - 1])
       : undefined;
   const missed = run.phase === 'missed';
-  const left = remainingMs(run, now);
+  const left = remainingMs(run, now) ?? 0;
   const clock = formatClock(left);
   const lives = SPRINT_LIVES - run.mistakes;
   const side = readPosition(puzzle.fen).turn === 'w' ? 'White' : 'Black';
