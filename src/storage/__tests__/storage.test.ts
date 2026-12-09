@@ -49,6 +49,7 @@ it('loads older saves with route and settings defaults', () => {
     sounds: true,
     pieceSet: 'classic',
     reminder: { enabled: false, hour: 19, minute: 0 },
+    coach: true,
   });
 });
 it('keeps settings saved before sounds and piece sets existed, with both defaults', () => {
@@ -60,8 +61,11 @@ it('keeps settings saved before sounds and piece sets existed, with both default
     sounds: true,
     pieceSet: 'classic',
     reminder: { enabled: false, hour: 19, minute: 0 },
+    coach: true,
   });
   expect(validProgress({ ...state, settings: { ...state.settings, pieceSet: 'wood' } })).toBe(true);
+  expect(validProgress({ ...state, settings: { ...state.settings, coach: false } })).toBe(true);
+  expect(validProgress({ ...state, settings: { ...state.settings, coach: 'on' } })).toBe(false);
   expect(validProgress({ ...state, settings: { ...state.settings, pieceSet: 'neon' } })).toBe(
     false,
   );

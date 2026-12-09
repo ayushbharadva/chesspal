@@ -1,5 +1,6 @@
 import {
   canAvoidMateInOne,
+  canKeepSafe,
   checkingSquares,
   classifyMove,
   describeMove,
@@ -184,5 +185,16 @@ describe('drill boards', () => {
     expect(canAvoidMateInOne(INITIAL_POSITION)).toBe(true);
     // Both the king step and the pawn push allow Ra8 mate.
     expect(canAvoidMateInOne('7k/8/6K1/8/1p6/8/8/R7 b - - 0 1')).toBe(false);
+  });
+
+  it('knows when some other move keeps every valuable piece safe', () => {
+    const queenAndKnight = '4k3/8/8/4n3/8/8/8/3QK3 w - - 0 1';
+    expect(canKeepSafe(queenAndKnight, 3, 'd1d3')).toBe(true);
+    // The knight checks the king and attacks the queen, so every move loses the queen.
+    const fork = '4k3/8/8/8/8/Q7/2n5/4K3 w - - 0 1';
+    expect(canKeepSafe(fork, 9, 'e1f2')).toBe(false);
+    // A defended piece is not free: the pawn on a2 can take back on b3.
+    const defended = '4k3/8/8/8/2p5/1N6/P7/4K3 w - - 0 1';
+    expect(canKeepSafe(defended, 3, 'e1e2')).toBe(true);
   });
 });

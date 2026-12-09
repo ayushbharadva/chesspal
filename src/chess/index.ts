@@ -158,6 +158,43 @@ export function freeCaptures(fen: string) {
   );
 }
 
+/** Whether the side to move can take a piece worth `value` or more with nothing able to take back. */
+function hasFreeCapture(game: Chess, value: number) {
+  const taker = game.turn();
+  // Only pieces that are attacked can be taken, so most positions need no moves played.
+  const targets = game
+    .board()
+    .flat()
+    .filter(
+      (piece): piece is NonNullable<typeof piece> =>
+        piece !== null && piece.color !== taker && PIECE_VALUES[piece.type as PieceType] >= value,
+    );
+  return targets.some((target) =>
+    game.attackers(target.square, taker).some((from) => {
+      // Playing the capture directly checks it is legal without naming every move, which is slow.
+      try {
+        game.move({ from, to: target.square, promotion: 'q' });
+      } catch {
+        return false;
+      }
+      const free = !game.isAttacked(target.square, game.turn());
+      game.undo();
+      return free;
+    }),
+  );
+}
+
+/** Whether the side to move has a move other than `except` after which nothing worth `value` or more is free to take. */
+export function canKeepSafe(fen: string, value: number, except: string) {
+  const game = openGame(fen);
+  return game.moves().some((san) => {
+    const move = game.move(san);
+    const safe = move.lan !== except && !hasFreeCapture(game, value);
+    game.undo();
+    return safe;
+  });
+}
+
 /** Whether the side to move has a move after which the opponent cannot checkmate at once. */
 export function canAvoidMateInOne(fen: string) {
   const game = openGame(fen);

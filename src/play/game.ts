@@ -24,6 +24,8 @@ export interface PlayGame {
   moves: readonly string[];
   fen: string;
   undos: number;
+  /** Moves taken back on the coach's advice; kept apart from undos. */
+  takeBacks: number;
   /** Null while the game goes on; only a checkmate or a resignation has a winner. */
   result: { winner: ChessColor | null; reason: GameEnd } | null;
 }
@@ -43,6 +45,7 @@ export function newGame(
     moves: [],
     fen: INITIAL_POSITION,
     undos: 0,
+    takeBacks: 0,
     result: null,
   };
 }
@@ -60,6 +63,7 @@ export function newPositionGame(position: WonPosition, now = new Date()): PlayGa
     moves: [],
     fen: position.fen,
     undos: 0,
+    takeBacks: 0,
     result: null,
   };
 }
@@ -107,6 +111,17 @@ export function canUndo(game: PlayGame) {
 export function undo(game: PlayGame) {
   if (!canUndo(game)) throw new Error('Nothing to undo');
   return { ...withMoves(game, game.moves.slice(0, -2)), undos: game.undos + 1 };
+}
+
+/** The player's last move can be taken back before the computer replies, while the game goes on. */
+export function canTakeBack(game: PlayGame) {
+  return !game.result && !isPlayerTurn(game) && playerMoveCount(game) > 0;
+}
+
+/** Takes back only the player's last move, so they can choose another. */
+export function takeBack(game: PlayGame) {
+  if (!canTakeBack(game)) throw new Error('Nothing to take back');
+  return { ...withMoves(game, game.moves.slice(0, -1)), takeBacks: game.takeBacks + 1 };
 }
 
 export function resign(game: PlayGame): PlayGame {

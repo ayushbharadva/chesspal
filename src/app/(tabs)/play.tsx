@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Switch, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
@@ -11,6 +11,7 @@ import { LEVELS } from '@/content/levels';
 import { type PuzzleLevel } from '@/content/types';
 import { wonPositions } from '@/content/won-positions';
 import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { type ColorChoice } from '@/play/game';
 import { wonPositionIds } from '@/play/position-wins';
 import { describeTally, tally } from '@/play/records';
@@ -26,6 +27,9 @@ export default function PlayScreen() {
   const level = useProgressStore((state) => state.level);
   const gameResults = useProgressStore((state) => state.gameResults);
   const positionWins = useProgressStore((state) => state.positionWins);
+  const coach = useProgressStore((state) => state.settings.coach);
+  const updateSettings = useProgressStore((state) => state.updateSettings);
+  const theme = useTheme();
   // Starts at the player's puzzle level until they pick another strength.
   const [chosen, setChosen] = useState<PuzzleLevel | null>(null);
   const strength = chosen ?? level ?? 1;
@@ -59,6 +63,23 @@ export default function PlayScreen() {
       </View>
       <SectionTitle>Your colour</SectionTitle>
       <Segmented options={COLORS} value={color} onChange={setColor} />
+      <Card>
+        <View style={styles.row}>
+          <View style={styles.rowText}>
+            <ThemedText type="subtitle">Coach</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              Warns you before a big mistake.
+            </ThemedText>
+          </View>
+          <Switch
+            accessibilityLabel="Coach"
+            value={coach}
+            trackColor={{ true: theme.accentFill, false: theme.surfaceMuted }}
+            thumbColor={theme.pieceWhite}
+            onValueChange={(on) => updateSettings({ coach: on })}
+          />
+        </View>
+      </Card>
       <Button
         icon="play"
         label="Start game"
@@ -89,4 +110,6 @@ export default function PlayScreen() {
 const styles = StyleSheet.create({
   intro: { gap: Spacing.two, paddingTop: Spacing.two },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  rowText: { flex: 1, gap: Spacing.half },
 });

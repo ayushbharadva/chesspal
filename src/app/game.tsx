@@ -10,6 +10,7 @@ import { Card } from '@/components/card';
 import { FadeIn } from '@/components/motion';
 import { GameReview } from '@/components/play/game-review';
 import { Screen } from '@/components/screen';
+import { IconBadge } from '@/components/ui';
 import { ThemedText } from '@/components/themed-text';
 import { levelName } from '@/content/levels';
 import { clampLevel, type WonPosition } from '@/content/types';
@@ -19,6 +20,7 @@ import { useHaptics } from '@/hooks/use-haptics';
 import { useMotionEnabled } from '@/hooks/use-motion';
 import { REPLY_PAUSE_MS } from '@/hooks/use-reply-pause';
 import { useCelebrations } from '@/hooks/use-celebrations';
+import { type CoachWarning, coachWarning } from '@/play/coach';
 import {
   canUndo,
   type ColorChoice,
@@ -31,6 +33,7 @@ import {
   playerMoveCount,
   playPlayerMove,
   resign,
+  takeBack,
   undo,
 } from '@/play/game';
 import { type GameOutcome, recordFor } from '@/play/records';
@@ -72,11 +75,16 @@ function GameBoard({ start, position }: { start: () => PlayGame; position?: WonP
   const [game, setGame] = useState(start);
   const [confirmingResign, setConfirmingResign] = useState(false);
   const [reviewing, setReviewing] = useState(false);
+  const [coaching, setCoaching] = useState<CoachWarning | null>(null);
+  // Warnings answered with "Play on", so the same one is not repeated this game.
+  const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set());
+  const coachOn = useProgressStore((state) => state.settings.coach);
   const recordGame = useProgressStore((state) => state.recordGame);
   const navigation = useNavigation();
   const haptic = useHaptics();
   const motion = useMotionEnabled();
-  const thinking = !game.result && !isPlayerTurn(game);
+  // While the coach's card is up, the computer waits for Take back or Play on.
+  const thinking = !game.result && !isPlayerTurn(game) && !coaching;
   const outcome = game.result ? recordFor(game).outcome : null;
 
   // The computer replies after a short pause, so the player sees their own move land first.
@@ -106,6 +114,12 @@ function GameBoard({ start, position }: { start: () => PlayGame; position?: WonP
     ]),
   );
 
+  function restart() {
+    setGame(start());
+    setCoaching(null);
+    setDismissed(new Set());
+  }
+
   const last = game.moves.at(-1);
   const lastMove = last
     ? { from: last.slice(0, 2) as Square, to: last.slice(2, 4) as Square }
@@ -130,15 +144,21 @@ function GameBoard({ start, position }: { start: () => PlayGame; position?: WonP
         <>
           <Board
             // Undo and a new game start a fresh board, skipping the slide and sound of a move.
-            key={`${game.id}-${game.undos}`}
+            key={`${game.id}-${game.undos}-${game.takeBacks}`}
             fen={game.fen}
             orientation={game.playerColor}
             interactive={isPlayerTurn(game)}
             onMove={(move) => {
               setConfirmingResign(false);
-              setGame(playPlayerMove(game, move));
+              const next = playPlayerMove(game, move);
+              const warning =
+                coachOn && !next.result ? coachWarning(game.fen, move, dismissed) : null;
+              if (warning) haptic('tick');
+              setCoaching(warning);
+              setGame(next);
             }}
             lastMove={lastMove}
+            wrongSquare={coaching?.square ?? undefined}
           />
           {game.result && outcome ? (
             <FadeIn>
@@ -152,7 +172,7 @@ function GameBoard({ start, position }: { start: () => PlayGame; position?: WonP
                 <Button
                   icon={position ? 'rotate-ccw' : 'play'}
                   label={position ? 'Try again' : 'Play again'}
-                  onPress={() => setGame(start())}
+                  onPress={restart}
                 />
                 {playerMoveCount(game) > 0 && (
                   <Button
@@ -165,6 +185,30 @@ function GameBoard({ start, position }: { start: () => PlayGame; position?: WonP
                 <Button variant="secondary" label="Done" onPress={() => router.back()} />
               </Card>
             </FadeIn>
+          ) : coaching ? (
+            <Card>
+              <View style={styles.coach}>
+                <IconBadge name="lightbulb" size={36} />
+                <ThemedText type="subtitle">Coach</ThemedText>
+              </View>
+              <ThemedText accessibilityLiveRegion="polite">{coaching.text}</ThemedText>
+              <Button
+                icon="undo-2"
+                label="Take back"
+                onPress={() => {
+                  setCoaching(null);
+                  setGame(takeBack(game));
+                }}
+              />
+              <Button
+                variant="secondary"
+                label="Play on"
+                onPress={() => {
+                  setDismissed(new Set([...dismissed, coaching.key]));
+                  setCoaching(null);
+                }}
+              />
+            </Card>
           ) : confirmingResign ? (
             <Card>
               <ThemedText type="subtitle">Resign this game?</ThemedText>
@@ -220,5 +264,6 @@ function GameBoard({ start, position }: { start: () => PlayGame; position?: WonP
 
 const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: Spacing.three },
+  coach: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   action: { flex: 1 },
 });
