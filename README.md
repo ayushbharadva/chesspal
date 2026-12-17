@@ -13,23 +13,30 @@ Offline chess practice and opening guides for beginners who already know the rul
 - **3,200 puzzles:** eight themes (mate in one, back-rank mate, mate in two, hanging pieces, forks, pins, skewers, discovered attacks) at five levels, from Beginner to Expert, with about 80 per theme and level; legal moves, progressive hints, solution replay and explanations.
 - **Skills:** a concept card and three rounds per theme (warm-up, at your level, an unlabeled test). Clear a round with four of five solved without help.
 - **Strengths and weaknesses:** your strongest theme and the one worth practicing, on Results and Progress; your daily round includes the weaker one.
+- **Play the computer:** full games at five strengths, as White, Black or a random colour, with undo; wins, losses and draws show on Progress.
+- **Live coaching:** while you play the computer, a coach warns you before you leave a piece free, walk into checkmate or miss one; take the move back or play on. Switch it off on the Play tab.
+- **Finish the win:** start from 20 positions where you're already winning and checkmate the strongest computer; each one you finish gets a tick.
+- **Puzzle sprint:** solve as many puzzles as you can in 1, 2, 3 or 5 minutes, or with no timer, with 3 lives, starting easy and getting harder; your best score for each length is kept, and you can look over the ones you missed.
+- **Game review:** after a game, up to three of your biggest mistakes and your best moment, each on the board with one plain line; only facts the rules prove, never engine guesses.
 - **Square trainer:** 30-second rounds of finding squares by name, from either side.
 - **Learn:** Italian Game, Caro-Kann Defence and Queen’s Gambit, with three example branches per guide. Follow a demonstration, practice with guidance, then recall without move notes or hints.
 - **Apply the idea:** six original exercises use unfamiliar positions. Try the stated goal, see its explanation after answering, and return for delayed recall.
 - **Next step:** Home helps you restart an unfinished lesson, return for a due recall, or apply an opening idea in a new position.
 - **Progress:** independent and assisted puzzle solves and lesson recalls, practiced guides, activity and streaks. Completed lessons count toward activity alongside workouts. Rounds continue from the puzzle you reached; a puzzle or lesson left part-way starts again from its beginning, keeping any help used.
+- **Milestones:** ten goals with levels, such as puzzles solved without help, streaks and wins against the computer; Progress shows what's earned and the next goal, and a screen celebrates each new one.
 - **Recall:** scheduled reviews return after a delay, including puzzles previously solved independently. Workouts mix due reviews with fresh practice.
 - **Daily challenge:** five themed puzzles a day; twice you pick a normal or a hard puzzle, scored against your own usual score.
 - **Sound effects:** quiet wooden sounds for moves, captures, checks and checkmates, plus soft tones for solves and mistakes.
 - **Settings:** light, dark or system appearance, three piece sets (Classic, Modern, Wood), and optional haptic feedback and sound effects.
-- **Simple navigation:** a short welcome and level question on first launch, then four bottom tabs (Home, Puzzles, Openings, Progress) with plain wording throughout ([decision 0007](docs/decisions/0007-first-run-tabs-plain-words.md)).
+- **Daily reminder:** an optional nudge at a time you pick, only on days you haven't practised; scheduled on your phone, nothing is sent anywhere.
+- **Simple navigation:** a short welcome and level question on first launch, then five bottom tabs (Home, Learn, Puzzles, Play, Progress; Openings is hidden for now) with plain wording throughout ([decision 0007](docs/decisions/0007-first-run-tabs-plain-words.md)).
 - No account, server, subscription or internet connection needed for learning. Opening references open in your browser.
 
 Current scope: [docs/MVP.md](docs/MVP.md). Puzzle sources and engine checks: [docs/content-pipeline.md](docs/content-pipeline.md).
 
 ## Run locally
 
-Use Node 22.13 or newer (see `.nvmrc`) and an Android emulator or a phone with a matching Expo Go version.
+Use Node 24 or newer (see `.nvmrc`) and an Android emulator or a phone with a matching Expo Go version.
 
 ```bash
 npm ci

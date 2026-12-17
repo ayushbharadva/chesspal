@@ -1,13 +1,18 @@
 import {
+  canAvoidMateInOne,
+  canKeepSafe,
   checkingSquares,
   classifyMove,
   describeMove,
   drawReason,
+  freeCaptures,
+  gameStatus,
   isDrillPosition,
   isSquareAttacked,
   INITIAL_POSITION,
   legalMoves,
   lineFromSan,
+  matingMoves,
   playDrillMove,
   playMove,
   positionAfter,
@@ -106,5 +111,90 @@ describe('drill boards', () => {
     expect(drawReason('7k/5Q2/6K1/8/8/8/8/8 b - - 0 1')).toBe('stalemate');
     expect(drawReason('8/8/4k3/8/8/2K5/8/8 w - - 0 1')).toBe('material');
     expect(drawReason(INITIAL_POSITION)).toBeNull();
+  });
+
+  it('reports a game in progress and whose turn it is', () => {
+    expect(gameStatus([])).toEqual({
+      fen: INITIAL_POSITION,
+      turn: 'w',
+      reason: null,
+      winner: null,
+    });
+    expect(gameStatus(['e2e4'])).toMatchObject({ turn: 'b', reason: null, winner: null });
+  });
+
+  it('ends a game by checkmate, stalemate or repetition', () => {
+    expect(gameStatus(lineFromSan(['f3', 'e5', 'g4', 'Qh4#']))).toMatchObject({
+      reason: 'checkmate',
+      winner: 'b',
+    });
+    const stalemate = lineFromSan(
+      ['e3', 'a5', 'Qh5', 'Ra6', 'Qxa5', 'h5', 'h4', 'Rah6', 'Qxc7', 'f6', 'Qxd7+', 'Kf7'].concat([
+        'Qxb7',
+        'Qd3',
+        'Qxb8',
+        'Qh7',
+        'Qxc8',
+        'Kg6',
+        'Qe6',
+      ]),
+    );
+    expect(gameStatus(stalemate)).toMatchObject({ reason: 'stalemate', winner: null });
+    const shuffle = ['g1f3', 'g8f6', 'f3g1', 'f6g8'];
+    expect(gameStatus(shuffle).reason).toBeNull();
+    expect(gameStatus([...shuffle, ...shuffle])).toMatchObject({
+      reason: 'repetition',
+      winner: null,
+    });
+  });
+
+  it('plays a game from any starting position', () => {
+    const backRank = '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1';
+    expect(gameStatus([], backRank)).toMatchObject({ fen: backRank, turn: 'w', reason: null });
+    expect(gameStatus(['a1a8'], backRank)).toMatchObject({ reason: 'checkmate', winner: 'w' });
+    // The position's own move counters carry on, so the 50-move rule can end it.
+    expect(gameStatus(['a1a2'], '8/8/4k3/8/8/2K5/8/R7 w - - 99 60').reason).toBe('fifty');
+    const blackFirst = '4k3/8/8/8/8/8/8/R3K3 b - - 0 1';
+    const shuffle = ['e8d8', 'e1d1', 'd8e8', 'd1e1'];
+    expect(gameStatus([...shuffle, ...shuffle], blackFirst).reason).toBe('repetition');
+  });
+
+  it('rejects malformed and illegal game moves', () => {
+    expect(() => gameStatus(['e2-e4'])).toThrow('Invalid move format');
+    expect(() => gameStatus(['e2e5'])).toThrow();
+  });
+
+  it('lists checkmating moves and captures nothing can take back', () => {
+    const scholar = positionAfter(
+      INITIAL_POSITION,
+      lineFromSan(['e4', 'e5', 'Bc4', 'Nc6', 'Qh5', 'Nf6']),
+    );
+    expect(matingMoves(scholar)).toEqual(['h5f7']);
+    expect(matingMoves(INITIAL_POSITION)).toEqual([]);
+
+    const knightLeftAlone = positionAfter(
+      INITIAL_POSITION,
+      lineFromSan(['e4', 'Nc6', 'Nf3', 'Nd4']),
+    );
+    expect(freeCaptures(knightLeftAlone)).toEqual([{ move: 'f3d4', square: 'd4', piece: 'n' }]);
+    // The queen on d8 takes back on d5.
+    expect(freeCaptures(positionAfter(INITIAL_POSITION, lineFromSan(['e4', 'd5'])))).toEqual([]);
+  });
+
+  it('knows when no move stops a checkmate in one', () => {
+    expect(canAvoidMateInOne(INITIAL_POSITION)).toBe(true);
+    // Both the king step and the pawn push allow Ra8 mate.
+    expect(canAvoidMateInOne('7k/8/6K1/8/1p6/8/8/R7 b - - 0 1')).toBe(false);
+  });
+
+  it('knows when some other move keeps every valuable piece safe', () => {
+    const queenAndKnight = '4k3/8/8/4n3/8/8/8/3QK3 w - - 0 1';
+    expect(canKeepSafe(queenAndKnight, 3, 'd1d3')).toBe(true);
+    // The knight checks the king and attacks the queen, so every move loses the queen.
+    const fork = '4k3/8/8/8/8/Q7/2n5/4K3 w - - 0 1';
+    expect(canKeepSafe(fork, 9, 'e1f2')).toBe(false);
+    // A defended piece is not free: the pawn on a2 can take back on b3.
+    const defended = '4k3/8/8/8/2p5/1N6/P7/4K3 w - - 0 1';
+    expect(canKeepSafe(defended, 3, 'e1e2')).toBe(true);
   });
 });

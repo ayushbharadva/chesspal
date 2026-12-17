@@ -18,16 +18,26 @@ import { useProgressStore } from '@/progress/store';
 import { CHIME_DELAY_MS, playSound } from '@/sounds/play-sound';
 import { activityStreak } from '@/utils/date-key';
 
-/** Opens from Home's streak pill, or with `celebrate` after the day's first finished practice. */
+/**
+ * Opens from Home's streak pill, or with `celebrate` after the day's first finished practice.
+ * With `milestones`, Continue leads on to the milestones that practice earned.
+ */
 export default function StreakScreen() {
-  const celebrate = useLocalSearchParams<{ celebrate?: string }>().celebrate === '1';
+  const params = useLocalSearchParams<{ celebrate?: string; milestones?: string }>();
+  const celebrate = params.celebrate === '1';
   const today = useLocalDate();
   const theme = useTheme();
   const haptic = useHaptics();
   const completions = useProgressStore((state) => state.completions);
   const lessons = useProgressStore((state) => state.lessonProgress.attempts);
   const courseResults = useProgressStore((state) => state.courseProgress.results);
-  const streak = activityStreak(practiceDates(completions, lessons, courseResults), today);
+  const gameResults = useProgressStore((state) => state.gameResults);
+  const sprintRuns = useProgressStore((state) => state.sprintRuns);
+  const positionWins = useProgressStore((state) => state.positionWins);
+  const streak = activityStreak(
+    practiceDates({ completions, lessons, courseResults, gameResults, sprintRuns, positionWins }),
+    today,
+  );
   // Celebrate once as the screen opens after practice; opening it from Home stays quiet.
   useEffect(() => {
     if (!celebrate) return;
@@ -44,7 +54,16 @@ export default function StreakScreen() {
       footer={
         <Button
           label="Continue"
-          onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+          onPress={() =>
+            params.milestones
+              ? router.replace({
+                  pathname: '/new-milestone',
+                  params: { earned: params.milestones },
+                })
+              : router.canGoBack()
+                ? router.back()
+                : router.replace('/')
+          }
         />
       }>
       <View style={styles.hero} accessible accessibilityLabel={`${streak} day streak`}>

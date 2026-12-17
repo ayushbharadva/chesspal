@@ -12,6 +12,7 @@ const TABS: readonly { name: string; title: string; icon: IconName }[] = [
   { name: 'index', title: 'Home', icon: 'house' },
   { name: 'learn', title: 'Learn', icon: 'graduation-cap' },
   { name: 'puzzles', title: 'Puzzles', icon: 'puzzle' },
+  { name: 'play', title: 'Play', icon: 'swords' },
   { name: 'openings', title: 'Openings', icon: 'book-open' },
   { name: 'progress', title: 'Progress', icon: 'chart' },
 ];

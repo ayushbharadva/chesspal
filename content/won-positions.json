@@ -1,0 +1,262 @@
+[
+  {
+    "id": "queen-against-pawns",
+    "group": "queen",
+    "title": "Queen against pawns",
+    "fen": "6k1/5p1p/6p1/8/8/8/5PPP/3Q2K1 w - - 0 1",
+    "tip": "Win their pawns, then bring your king up to help.",
+    "verification": {
+      "engine": "Stockfish 19 Lite",
+      "depth": 20,
+      "checkedAt": "2026-12-08T11:55:51.141Z",
+      "scoreCp": 1071
+    }
+  },
+  {
+    "id": "queen-against-knight",
+    "group": "queen",
+    "title": "Queen against a knight",
+    "fen": "8/5k2/8/3n4/8/8/1Q3PP1/6K1 w - - 0 1",
+    "tip": "Look for a check that also attacks the knight.",
+    "verification": {
+      "engine": "Stockfish 19 Lite",
+      "depth": 20,
+      "checkedAt": "2026-12-08T11:55:51.440Z",
+      "scoreCp": 964
+    }
+  },
+  {
+    "id": "queen-against-rook",
+    "group": "queen",
+    "title": "Queen against a rook",
+    "fen": "6k1/6p1/7p/8/8/7P/r4PP1/3Q2K1 w - - 0 1",
+    "tip": "Keep your king safe from rook checks, then go after theirs.",
+    "verification": {
+      "engine": "Stockfish 19 Lite",
+      "depth": 20,
+      "checkedAt": "2026-12-08T11:55:51.794Z",
+      "scoreCp": 1043
+    }
+  },
+  {
+    "id": "queen-against-bishop",
+    "group": "queen",
+    "title": "Queen against a bishop",
+    "fen": "8/6k1/4b1p1/8/8/6P1/5PK1/3Q4 w - - 0 1",
+    "tip": "Attack the bishop and the king together.",
+    "verification": {
+      "engine": "Stockfish 19 Lite",
+      "depth": 20,
+      "checkedAt": "2026-12-08T11:55:56.016Z",
+      "scoreCp": 1114
+    }
+  },
+  {
+    "id": "queen-and-passed-pawn",
+    "group": "queen",
+    "title": "Queen and a passed pawn",
+    "fen": "8/5p2/4k1p1/8/1P6/8/5PK1/3Q4 w - - 0 1",
+    "tip": "Push the b-pawn; your queen guards its path.",
+    "verification": {
+      "engine": "Stockfish 19 Lite",
+      "depth": 20,
+      "checkedAt": "2026-12-08T11:55:56.777Z",
+      "scoreCp": 1026
+    }
+  },
+  {
+    "id": "black-queen-against-pawns",
+    "group": "queen",
+    "title": "Black queen against pawns",
+    "fen": "3q2k1/5ppp/8/8/8/6P1/5P1P/6K1 b - - 0 1",
+    "tip": "Check from far away, then bring your king.",
+    "verification": {
+      "engine": "Stockfish 19 Lite",
+      "depth": 20,
+      "checkedAt": "2026-12-08T11:55:57.439Z",
+      "scoreCp": 1078
+    }
+  },
+  {
+    "id": "rook-against-pawns",
+    "group": "rook",
+    "title": "Rook against pawns",
+    "fen": "6k1/5p1p/6p1/8/8/8/5PPP/R5K1 w - - 0 1",
+    "tip": "Win their pawns with your rook, then push yours.",
+    "verification": {
+      "engine": "Stockfish 19 Lite",
+      "depth": 20,
+      "checkedAt": "2026-12-08T11:55:58.816Z",
+      "scoreCp": 768
+    }
+  },
+  {
+    "id": "rook-and-passed-pawn",
+    "group": "rook",
+    "title": "Rook and a passed pawn",
+    "fen": "8/5pk1/6p1/8/P7/8/5PK1/1R6 w - - 0 1",
+    "tip": "Put your rook behind the a-pawn and push it.",
+    "verification": {
+      "engine": "Stockfish 19 Lite",
+      "depth": 20,
+      "checkedAt": "2026-12-08T11:55:59.335Z",
+      "scoreCp": 1125
+    }
+  },
+  {
+    "id": "two-rooks-against-rook",
+    "group": "rook",
+    "title": "Two rooks against a rook",
+    "fen": "6k1/5pp1/7p/8/8/7P/r4PP1/1R1R2K1 w - - 0 1",
+    "tip": "Trade a pair of rooks, then win with the one left.",
+    "verification": {
+      "engine": "Stockfish 19 Lite",
+      "depth": 20,
+      "checkedAt": "2026-12-08T11:55:59.897Z",
+      "scoreCp": 678
+    }
+  },
+  {
+    "id": "rook-pawn-race",
+    "group": "rook",
+    "title": "Rook in a pawn race",
+    "fen": "8/pp4k1/8/8/8/8/PP3PK1/7R w - - 0 1",
+    "tip": "Stop their pawns first, then push yours.",
+    "verification": {
+      "engine": "Stockfish 19 Lite",
+      "depth": 20,
+      "checkedAt": "2026-12-08T11:56:00.304Z",
+      "scoreCp": 858
+    }
+  },
+  {
+    "id": "black-rook-against-pawns",
+    "group": "rook",
+    "title": "Black rook against pawns",
+    "fen": "r5k1/5ppp/8/8/8/6P1/5P1P/6K1 b - - 0 1",
+    "tip": "Use your rook to cut off their king.",
+    "verification": {
+      "engine": "Stockfish 19 Lite",
+      "depth": 20,
+      "checkedAt": "2026-12-08T11:56:01.325Z",
+      "scoreCp": 742
+    }
+  },
+  {
+    "id": "rook-on-seventh",
+    "group": "rook",
+    "title": "Rook on the seventh",
+    "fen": "6k1/R4p1p/6p1/8/8/8/5PPP/6K1 w - - 0 1",
+    "tip": "Take pawns from behind, then make a new queen.",
+    "verification": {
+      "engine": "Stockfish 19 Lite",
+      "depth": 20,
+      "checkedAt": "2026-12-08T11:56:01.991Z",
+      "scoreCp": 761
+    }
+  },
+  {
+    "id": "extra-bishop",
+    "group": "piece",
+    "title": "Extra bishop",
+    "fen": "6k1/5ppp/8/8/8/3B4/P4PPP/6K1 w - - 0 1",
+    "tip": "Push the a-pawn; your bishop and king help it through.",
+    "verification": {
+      "engine": "Stockfish 19 Lite",
+      "depth": 20,
+      "checkedAt": "2026-12-08T11:56:02.437Z",
+      "scoreCp": 1025
+    }
+  },
+  {
+    "id": "extra-knight",
+    "group": "piece",
+    "title": "Extra knight",
+    "fen": "6k1/5ppp/8/8/8/5N2/P4PPP/6K1 w - - 0 1",
+    "tip": "Push the a-pawn; bring your knight and king to help.",
+    "verification": {
+      "engine": "Stockfish 19 Lite",
+      "depth": 20,
+      "checkedAt": "2026-12-08T11:56:03.449Z",
+      "scoreCp": 963
+    }
+  },
+  {
+    "id": "bishop-and-passed-pawn",
+    "group": "piece",
+    "title": "Bishop and a passed pawn",
+    "fen": "8/5pk1/6p1/8/1P6/4B3/5PK1/8 w - - 0 1",
+    "tip": "Guard the b-pawn with your bishop and push it.",
+    "verification": {
+      "engine": "Stockfish 19 Lite",
+      "depth": 20,
+      "checkedAt": "2026-12-08T11:56:03.835Z",
+      "scoreCp": 1063
+    }
+  },
+  {
+    "id": "knight-and-passed-pawn",
+    "group": "piece",
+    "title": "Knight and a passed pawn",
+    "fen": "8/5pk1/6p1/8/2P5/4N3/5PK1/8 w - - 0 1",
+    "tip": "Push the c-pawn; bring your king and knight to guard it.",
+    "verification": {
+      "engine": "Stockfish 19 Lite",
+      "depth": 20,
+      "checkedAt": "2026-12-08T11:56:04.149Z",
+      "scoreCp": 661
+    }
+  },
+  {
+    "id": "black-extra-bishop",
+    "group": "piece",
+    "title": "Black extra bishop",
+    "fen": "6k1/p4ppp/3b4/8/8/8/5PPP/6K1 b - - 0 1",
+    "tip": "Push the a-pawn with your bishop behind it.",
+    "verification": {
+      "engine": "Stockfish 19 Lite",
+      "depth": 20,
+      "checkedAt": "2026-12-08T11:56:04.674Z",
+      "scoreCp": 687
+    }
+  },
+  {
+    "id": "black-extra-knight",
+    "group": "piece",
+    "title": "Black extra knight",
+    "fen": "6k1/p4ppp/8/3n4/8/8/5PPP/6K1 b - - 0 1",
+    "tip": "Push the a-pawn; your knight guards it.",
+    "verification": {
+      "engine": "Stockfish 19 Lite",
+      "depth": 20,
+      "checkedAt": "2026-12-08T11:56:05.662Z",
+      "scoreCp": 878
+    }
+  },
+  {
+    "id": "bishop-pair-of-pawns",
+    "group": "piece",
+    "title": "Bishop and two pawns",
+    "fen": "8/5pk1/8/8/1PP5/4B3/6K1/8 w - - 0 1",
+    "tip": "Push your two pawns side by side.",
+    "verification": {
+      "engine": "Stockfish 19 Lite",
+      "depth": 20,
+      "checkedAt": "2026-12-08T11:56:05.824Z",
+      "scoreCp": 1006
+    }
+  },
+  {
+    "id": "knight-pair-of-pawns",
+    "group": "piece",
+    "title": "Knight and two pawns",
+    "fen": "8/5pk1/8/8/1PP5/4N3/6K1/8 w - - 0 1",
+    "tip": "Push your two pawns side by side.",
+    "verification": {
+      "engine": "Stockfish 19 Lite",
+      "depth": 20,
+      "checkedAt": "2026-12-08T11:56:06.056Z",
+      "scoreCp": 927
+    }
+  }
+]

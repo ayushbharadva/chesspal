@@ -1,5 +1,8 @@
+import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { router } from 'expo-router';
+import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Alert, Linking } from 'react-native';
 import { renderHook } from '@testing-library/react-native';
 import { act, cleanup, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 
@@ -16,7 +19,12 @@ import {
   lessonKey,
   restartLesson,
 } from '@/learning/lesson';
-import { describeMove, INITIAL_POSITION, legalMoves, playMove } from '@/chess';
+import { describeMove, INITIAL_POSITION, legalMoves, playMove, readPosition } from '@/chess';
+import * as engine from '@/chess/engine';
+import { checkPuzzleMove } from '@/content/validate';
+import { MILESTONES } from '@/milestones/milestones';
+import { reminderTimes } from '@/reminders/schedule';
+import { pickPuzzle } from '@/sprint/sprint';
 import { useColorSchemeName } from '@/hooks/use-theme';
 import { useProgressStore } from '@/progress/store';
 import { emptyProgress } from '@/progress/types';
@@ -35,6 +43,16 @@ jest.mock('@/constants/features', () => ({
   },
 }));
 
+/** Every milestone tier, so finishing practice in tests about other screens celebrates nothing. */
+function allMilestones() {
+  return MILESTONES.flatMap((milestone) =>
+    milestone.goals.map((_, index) => ({
+      milestoneId: milestone.id,
+      tier: index + 1,
+      dateKey: dateKey(),
+    })),
+  );
+}
 async function renderApp(initialUrl = '/') {
   const rendering = renderRouter('./src/app', { initialUrl });
   await rendering;
@@ -53,8 +71,10 @@ beforeEach(async () => {
     ...emptyProgress(),
     level: 1,
     rating: startingRating(1),
-    // Most tests are about other screens; the streak screen has its own test.
+    // Most tests are about other screens; the streak, milestone and coach tests turn these back on.
     streakShownOn: dateKey(),
+    earnedMilestones: allMilestones(),
+    settings: { ...emptyProgress().settings, coach: false },
     hydrated: true,
     storageIssue: false,
   });
@@ -842,6 +862,8 @@ describe('settings', () => {
       haptics: false,
       sounds: false,
       pieceSet: 'modern',
+      reminder: { enabled: false, hour: 19, minute: 0 },
+      coach: false,
     });
   });
 
@@ -998,6 +1020,106 @@ it('solves the bundled puzzles inside a Learn lesson', async () => {
   expect(screen.getByText('Perfect!')).toBeOnTheScreen();
 });
 
+describe('daily reminder', () => {
+  const notifications = jest.mocked(Notifications);
+  // Lets the permission checks and the booking, all promises, finish.
+  const flush = () =>
+    act(async () => {
+      for (let tick = 0; tick < 50; tick += 1) await Promise.resolve();
+    });
+  const booked = () =>
+    notifications.scheduleNotificationAsync.mock.calls.map(
+      ([request]) => (request.trigger as { date: Date }).date,
+    );
+  beforeEach(() => jest.clearAllMocks());
+  afterEach(() => notifications.getPermissionsAsync.mockResolvedValue({ granted: false } as never));
+
+  it('turns on from Settings, books the coming week and moves it to a new time', async () => {
+    notifications.getPermissionsAsync
+      .mockResolvedValueOnce({ granted: false } as never)
+      .mockResolvedValue({ granted: true } as never);
+    await renderApp('/settings');
+    expect(screen.getByText("A nudge on days you haven't played.")).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /^Reminder time/ })).toBeNull();
+    await fireEvent(screen.getByLabelText('Daily reminder'), 'valueChange', true);
+    await flush();
+    expect(notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByText("We'll remind you at 7:00 PM on days you haven't played."),
+    ).toBeOnTheScreen();
+    expect(useProgressStore.getState().settings.reminder).toEqual({
+      enabled: true,
+      hour: 19,
+      minute: 0,
+    });
+    expect(booked()).toEqual(reminderTimes({ hour: 19, minute: 0 }, new Date(), false));
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Reminder time: 7:00 PM' }));
+    const picker = jest.mocked(DateTimePickerAndroid.open).mock.calls[0][0];
+    expect(picker).toEqual(
+      expect.objectContaining({ mode: 'time', value: new Date(2000, 0, 1, 19, 0) }),
+    );
+    notifications.scheduleNotificationAsync.mockClear();
+    await act(() => picker.onValueChange!({} as never, new Date(2000, 0, 1, 7, 30)));
+    await flush();
+    expect(
+      screen.getByText("We'll remind you at 7:30 AM on days you haven't played."),
+    ).toBeOnTheScreen();
+    expect(booked()).toEqual(reminderTimes({ hour: 7, minute: 30 }, new Date(), false));
+
+    notifications.scheduleNotificationAsync.mockClear();
+    await fireEvent(screen.getByLabelText('Daily reminder'), 'valueChange', false);
+    await flush();
+    expect(useProgressStore.getState().settings.reminder.enabled).toBe(false);
+    expect(notifications.cancelAllScheduledNotificationsAsync).toHaveBeenCalled();
+    expect(booked()).toEqual([]);
+  });
+
+  it("drops today's reminder once today is practised", async () => {
+    notifications.getPermissionsAsync.mockResolvedValue({ granted: true } as never);
+    useProgressStore.setState({
+      settings: {
+        ...useProgressStore.getState().settings,
+        reminder: { enabled: true, hour: 23, minute: 59 },
+      },
+    });
+    await renderApp();
+    await flush();
+    expect(booked()).toEqual(reminderTimes({ hour: 23, minute: 59 }, new Date(), false));
+    notifications.scheduleNotificationAsync.mockClear();
+    await act(() =>
+      useProgressStore.setState({
+        positionWins: [
+          {
+            id: 'position-test',
+            positionId: 'queen-against-pawns',
+            dateKey: dateKey(),
+            finishedAt: new Date().toISOString(),
+          },
+        ],
+      }),
+    );
+    await flush();
+    expect(booked()).toEqual(reminderTimes({ hour: 23, minute: 59 }, new Date(), true));
+    expect(booked().map((time) => dateKey(time))).not.toContain(dateKey());
+  });
+
+  it('turns the switch back off when notifications are not allowed', async () => {
+    const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
+    notifications.requestPermissionsAsync.mockResolvedValueOnce({ granted: false } as never);
+    await renderApp('/settings');
+    await fireEvent(screen.getByLabelText('Daily reminder'), 'valueChange', true);
+    await flush();
+    expect(screen.getByLabelText('Daily reminder')).toHaveProp('value', false);
+    expect(screen.getByText('Notifications are off for ChessPal.')).toBeOnTheScreen();
+    expect(useProgressStore.getState().settings.reminder.enabled).toBe(false);
+    expect(booked()).toEqual([]);
+    await fireEvent.press(screen.getByRole('button', { name: 'Open phone settings' }));
+    expect(openSettings).toHaveBeenCalled();
+    openSettings.mockRestore();
+  });
+});
+
 describe('puzzle rating', () => {
   async function solveCurrent(wrongFirst = false) {
     const session = useProgressStore.getState().currentSession!;
@@ -1123,4 +1245,477 @@ it('opens the streak screen from the streak pill on Home without marking a celeb
   expect(useProgressStore.getState().streakShownOn).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
   expect(app.getPathname()).toBe('/');
+});
+
+describe('milestones', () => {
+  const now = new Date();
+  function solvedBefore(count: number) {
+    return puzzles.slice(-count).map((puzzle, index) => ({
+      id: `earlier-${index}`,
+      puzzleId: puzzle.id,
+      independent: true,
+      dateKey: '2026-01-05',
+      completedAt: '2026-01-05T10:00:00Z',
+    }));
+  }
+  function allBut(milestoneId: string, tier: number) {
+    return allMilestones().filter((item) => item.milestoneId !== milestoneId || item.tier !== tier);
+  }
+  async function solveRound() {
+    await fireEvent.press(screen.getByRole('button', { name: 'Start puzzles' }));
+    for (let index = 0; index < 5; index += 1) {
+      const session = useProgressStore.getState().currentSession!;
+      const puzzle = puzzleById[session.puzzleIds[index]];
+      for (let ply = 0; ply < puzzle.moves.length; ply += 2) await move(puzzle.moves[ply]);
+      await fireEvent.press(
+        screen.getByRole('button', { name: index === 4 ? 'See results' : 'Next puzzle' }),
+      );
+    }
+  }
+
+  it('celebrates the milestone a round earns, then returns to the results', async () => {
+    useProgressStore.setState({
+      attempts: solvedBefore(9),
+      earnedMilestones: allBut('puzzles-solved', 1),
+    });
+    const app = await renderApp();
+    await solveRound();
+    expect(app.getPathname()).toBe('/new-milestone');
+    expect(screen.getByText('New milestone!')).toBeOnTheScreen();
+    expect(
+      screen.getByLabelText('Puzzle solver · 1 of 6. Solve 10 puzzles without help'),
+    ).toBeOnTheScreen();
+    expect(useProgressStore.getState().earnedMilestones).toHaveLength(40);
+    await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+    expect(app.getPathname()).toBe('/result');
+  });
+
+  it('shows the streak screen first, then the new milestones', async () => {
+    // Two earlier days of practice: today's round makes a 3-day streak and the 10th solve.
+    const earlierDays = [2, 1].map((daysAgo) =>
+      dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo)),
+    );
+    useProgressStore.setState({
+      streakShownOn: null,
+      attempts: solvedBefore(9),
+      completions: earlierDays.map((day) => ({
+        id: day,
+        dateKey: day,
+        total: 5,
+        independent: 5,
+        mode: 'daily' as const,
+      })),
+      earnedMilestones: allBut('puzzles-solved', 1).filter(
+        (item) => item.milestoneId !== 'streak' || item.tier !== 1,
+      ),
+    });
+    const app = await renderApp();
+    await solveRound();
+    expect(app.getPathname()).toBe('/streak');
+    expect(screen.getByLabelText('3 day streak')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+    expect(app.getPathname()).toBe('/new-milestone');
+    expect(screen.getByText('New milestones!')).toBeOnTheScreen();
+    expect(screen.getByText('Puzzle solver · 1 of 6')).toBeOnTheScreen();
+    expect(screen.getByText('Streak · 1 of 6')).toBeOnTheScreen();
+    expect(screen.getByText('Practice 3 days in a row')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+    expect(app.getPathname()).toBe('/result');
+  });
+
+  it('quietly saves milestones already reached when the app opens', async () => {
+    useProgressStore.setState({ attempts: solvedBefore(12), earnedMilestones: [] });
+    const app = await renderApp();
+    expect(app.getPathname()).toBe('/');
+    expect(useProgressStore.getState().earnedMilestones).toEqual([
+      { milestoneId: 'puzzles-solved', tier: 1, dateKey: dateKey(now) },
+    ]);
+  });
+
+  it('lists every milestone from Progress, earned first, with the next goal', async () => {
+    useProgressStore.setState({
+      attempts: solvedBefore(12),
+      sprintBests: { '3m': 31 },
+      earnedMilestones: [
+        { milestoneId: 'puzzles-solved', tier: 1, dateKey: dateKey(now) },
+        ...[1, 2, 3].map((tier) => ({
+          milestoneId: 'sprint' as const,
+          tier,
+          dateKey: dateKey(now),
+        })),
+      ],
+    });
+    const app = await renderApp('/progress');
+    await fireEvent.press(screen.getByRole('button', { name: 'Milestones' }));
+    expect(app.getPathname()).toBe('/milestones');
+    expect(screen.getByText('Earned 4 of 40.')).toBeOnTheScreen();
+    expect(
+      screen.getByLabelText('Puzzle solver, 1 of 6. Solve 50 puzzles without help, 12 / 50'),
+    ).toBeOnTheScreen();
+    expect(screen.getByLabelText('Puzzle sprint, 3 of 3. All done')).toBeOnTheScreen();
+    expect(
+      screen.getByLabelText('Puzzle rating, 0 of 4. Reach a puzzle rating of 700'),
+    ).toBeOnTheScreen();
+    const labels = screen
+      .getAllByLabelText(/ of \d+\./)
+      .map((element) => String(element.props.accessibilityLabel).split(',')[0]);
+    expect(labels.slice(0, 2)).toEqual(['Puzzle solver', 'Puzzle sprint']);
+  });
+});
+
+describe('play the computer', () => {
+  function finishSectionOne() {
+    const now = new Date();
+    const firstSection = courseLessons[0].section.id;
+    useProgressStore.setState({
+      courseProgress: {
+        current: null,
+        results: courseLessons
+          .filter((entry) => entry.section.id === firstSection)
+          .map((entry) => ({
+            id: entry.lesson.id,
+            lessonId: entry.lesson.id,
+            stars: 3 as const,
+            dateKey: dateKey(now),
+            completedAt: now.toISOString(),
+          })),
+      },
+    });
+  }
+
+  it('starts a game from the Play tab, replies, undoes and records a resignation', async () => {
+    const app = await renderApp();
+    await fireEvent.press(screen.getByRole('button', { name: /^Play, tab/ }));
+    expect(app.getPathname()).toBe('/play');
+    expect(screen.getByText('No games yet at this strength.')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Computer strength: Easy' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Start game' }));
+    expect(app.getPathname()).toBe('/game');
+    expect(screen.getByText('Easy computer · you play White')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
+    await move('e2e4');
+    expect(screen.getByText('Thinking…')).toBeOnTheScreen();
+    await replyPause();
+    expect(screen.getByText('Your move.')).toBeOnTheScreen();
+    expect(screen.getByTestId('square-e4')).toHaveProp('accessibilityLabel', 'e4, white pawn');
+    await fireEvent.press(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.getByTestId('square-e2')).toHaveProp('accessibilityLabel', 'e2, white pawn');
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
+    await move('d2d4');
+    await replyPause();
+    await fireEvent.press(screen.getByRole('button', { name: 'Resign' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep playing' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Resign' }));
+    expect(screen.getByText('Resign this game?')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Resign' }));
+    expect(screen.getByText('You lost')).toBeOnTheScreen();
+    expect(screen.getByText('You resigned.')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Review game' }));
+    expect(screen.getByText('Looking over your game…')).toBeOnTheScreen();
+    await replyPause();
+    expect(screen.getByText('No big mistakes found. Nice game.')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Back to result' }));
+    expect(screen.getByText('You lost')).toBeOnTheScreen();
+    expect(useProgressStore.getState().gameResults).toEqual([
+      expect.objectContaining({ strength: 2, outcome: 'loss', reason: 'resigned', undos: 1 }),
+    ]);
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    expect(app.getPathname()).toBe('/play');
+    expect(screen.getByText('0 wins · 1 loss · 0 draws')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: /^Progress, tab/ }));
+    expect(screen.getByLabelText('Losses: 1')).toBeOnTheScreen();
+  });
+
+  it('lets the computer open when the player takes Black', async () => {
+    await renderApp('/game?strength=1&color=b');
+    expect(screen.getByText('Beginner computer · you play Black')).toBeOnTheScreen();
+    expect(screen.getByText('Thinking…')).toBeOnTheScreen();
+    await replyPause();
+    expect(screen.getByText('Your move.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
+  });
+
+  it('asks before leaving a game in progress and saves nothing', async () => {
+    const alert = jest.spyOn(Alert, 'alert');
+    const app = await renderApp('/play');
+    await fireEvent.press(screen.getByRole('button', { name: 'Start game' }));
+    await act(() => router.back());
+    expect(alert).not.toHaveBeenCalled();
+    expect(app.getPathname()).toBe('/play');
+    await fireEvent.press(screen.getByRole('button', { name: 'Start game' }));
+    await move('d2d4');
+    await replyPause();
+    await act(() => router.back());
+    expect(alert).toHaveBeenCalledWith('Leave this game?', "It won't be saved.", expect.any(Array));
+    expect(app.getPathname()).toBe('/game');
+    const leave = alert.mock.calls[0][2]!.find((button) => button.text === 'Leave');
+    await act(() => leave!.onPress!());
+    expect(app.getPathname()).toBe('/play');
+    expect(useProgressStore.getState().gameResults).toEqual([]);
+    alert.mockRestore();
+  });
+
+  it('shows Play on Home once the first Learn section is finished', async () => {
+    const app = await renderApp();
+    expect(screen.queryByText('Play the computer')).toBeNull();
+    await act(() => finishSectionOne());
+    await fireEvent.press(screen.getByRole('button', { name: 'Play the computer' }));
+    expect(app.getPathname()).toBe('/play');
+  });
+});
+
+describe('coach', () => {
+  function turnCoachOn() {
+    const { settings } = useProgressStore.getState();
+    useProgressStore.setState({ settings: { ...settings, coach: true } });
+  }
+
+  it('warns before a move that allows checkmate and takes it back', async () => {
+    turnCoachOn();
+    const reply = jest
+      .spyOn(engine, 'computerMove')
+      .mockReturnValueOnce('e7e5')
+      .mockReturnValueOnce('d8h4');
+    try {
+      await renderApp('/game?strength=1&color=w');
+      await move('f2f3');
+      await replyPause();
+      await move('g2g4');
+      expect(screen.getByText('Coach')).toBeOnTheScreen();
+      expect(screen.getByText('This lets the computer checkmate you.')).toBeOnTheScreen();
+      await replyPause();
+      expect(reply).toHaveBeenCalledTimes(1);
+      await fireEvent.press(screen.getByRole('button', { name: 'Take back' }));
+      expect(screen.getByText('Your move.')).toBeOnTheScreen();
+      expect(screen.getByTestId('square-g2')).toHaveProp('accessibilityLabel', 'g2, white pawn');
+      // A move that allows mate is warned about every time.
+      await move('g2g4');
+      expect(screen.getByText('This lets the computer checkmate you.')).toBeOnTheScreen();
+      await fireEvent.press(screen.getByRole('button', { name: 'Play on' }));
+      await replyPause();
+      expect(screen.getByText('You lost')).toBeOnTheScreen();
+      expect(useProgressStore.getState().gameResults).toEqual([
+        expect.objectContaining({ outcome: 'loss', reason: 'checkmate', undos: 0 }),
+      ]);
+    } finally {
+      reply.mockRestore();
+    }
+  });
+
+  it('lets the player play on after a warning about a free piece', async () => {
+    turnCoachOn();
+    const reply = jest
+      .spyOn(engine, 'computerMove')
+      .mockReturnValueOnce('d7d6')
+      .mockReturnValueOnce('c8g4');
+    try {
+      await renderApp('/game?strength=1&color=w');
+      await move('e2e4');
+      await replyPause();
+      await move('d1g4');
+      expect(screen.getByText('Your queen on g4 can be taken for free.')).toBeOnTheScreen();
+      await fireEvent.press(screen.getByRole('button', { name: 'Play on' }));
+      expect(screen.queryByText('Coach')).toBeNull();
+      await replyPause();
+      expect(screen.getByText('Your move.')).toBeOnTheScreen();
+      expect(screen.getByTestId('square-g4')).toHaveProp('accessibilityLabel', 'g4, black bishop');
+    } finally {
+      reply.mockRestore();
+    }
+  });
+
+  it('stays quiet when switched off on the Play tab', async () => {
+    turnCoachOn();
+    const reply = jest.spyOn(engine, 'computerMove').mockReturnValueOnce('d7d6');
+    try {
+      await renderApp('/play');
+      const coachSwitch = screen.getByRole('switch', { name: 'Coach' });
+      expect(coachSwitch).toHaveProp('value', true);
+      await fireEvent(coachSwitch, 'valueChange', false);
+      expect(useProgressStore.getState().settings.coach).toBe(false);
+      await fireEvent.press(screen.getByRole('button', { name: 'Start game' }));
+      await move('e2e4');
+      await replyPause();
+      await move('d1g4');
+      expect(screen.queryByText('Coach')).toBeNull();
+      expect(screen.getByText('Thinking…')).toBeOnTheScreen();
+    } finally {
+      reply.mockRestore();
+    }
+  });
+});
+
+describe('finish the win', () => {
+  it('opens a won position from the Play tab, resigns it and tries again', async () => {
+    const app = await renderApp();
+    await fireEvent.press(screen.getByRole('button', { name: /^Play, tab/ }));
+    expect(screen.getByText('Win from a winning position')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Finish the win' }));
+    expect(app.getPathname()).toBe('/finish-the-win');
+    expect(
+      screen.getByText("You're winning. Finish it against the strongest computer."),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('Extra queen')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Queen against pawns' }));
+    expect(app.getPathname()).toBe('/game');
+    expect(screen.getByText('Finish the win · you play White')).toBeOnTheScreen();
+    expect(screen.getByText('Win their pawns, then bring your king up to help.')).toBeOnTheScreen();
+    // Check on the back rank: the strongest computer replies from the position, not the start.
+    await move('d1d8');
+    expect(screen.getByText('Thinking…')).toBeOnTheScreen();
+    await replyPause();
+    expect(screen.getByText('Your move.')).toBeOnTheScreen();
+    expect(screen.getByTestId('square-g7')).toHaveProp('accessibilityLabel', 'g7, black king');
+    await fireEvent.press(screen.getByRole('button', { name: 'Resign' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Resign' }));
+    expect(screen.getByText('Not yet')).toBeOnTheScreen();
+    expect(screen.getByText('You resigned.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Review game' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(screen.getByText('Your move.')).toBeOnTheScreen();
+    expect(screen.getByTestId('square-d1')).toHaveProp('accessibilityLabel', 'd1, white queen');
+    expect(useProgressStore.getState().positionWins).toEqual([]);
+    expect(useProgressStore.getState().gameResults).toEqual([]);
+  });
+
+  it('ticks a position finished with checkmate and counts it on the Play tab', async () => {
+    // Fixed computer replies let White mate in three: Rb6, Rxh6, Rd8#.
+    const reply = jest
+      .spyOn(engine, 'computerMove')
+      .mockReturnValueOnce('a2a1')
+      .mockReturnValueOnce('a1a2');
+    try {
+      const app = await renderApp('/play');
+      await fireEvent.press(screen.getByRole('button', { name: 'Finish the win' }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Two rooks against a rook' }));
+      await move('b1b6');
+      await replyPause();
+      await move('b6h6');
+      await replyPause();
+      await move('d1d8');
+      expect(screen.getByText('You won!')).toBeOnTheScreen();
+      expect(screen.getByText('Checkmate. Well played.')).toBeOnTheScreen();
+      expect(reply).toHaveBeenCalledTimes(2);
+      expect(useProgressStore.getState().positionWins).toEqual([
+        expect.objectContaining({ positionId: 'two-rooks-against-rook' }),
+      ]);
+      expect(useProgressStore.getState().gameResults).toEqual([]);
+      await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+      expect(app.getPathname()).toBe('/finish-the-win');
+      expect(
+        screen.getByRole('button', { name: 'Two rooks against a rook, won' }),
+      ).toBeOnTheScreen();
+      await act(() => router.back());
+      expect(app.getPathname()).toBe('/play');
+      expect(screen.getByText('1 of 20 won')).toBeOnTheScreen();
+    } finally {
+      reply.mockRestore();
+    }
+  });
+
+  it('shows a message for a position that does not exist', async () => {
+    await renderApp('/game?position=missing');
+    expect(screen.getByText('Position not found.')).toBeOnTheScreen();
+  });
+});
+
+describe('puzzle sprint', () => {
+  afterEach(() => jest.restoreAllMocks());
+  const wait = (milliseconds: number) =>
+    act(() => {
+      jest.advanceTimersByTime(milliseconds);
+    });
+
+  async function solve(puzzleId: string) {
+    const { fen, moves } = puzzleById[puzzleId];
+    for (let ply = 0; ply < moves.length; ply += 2) {
+      await move(moves[ply]);
+      await replyPause();
+    }
+    return fen;
+  }
+
+  it('starts from the Puzzles tab, scores a solve, takes a life for a miss and saves the best', async () => {
+    // A fixed random number makes the sprint pick the first puzzle that fits each time.
+    jest.spyOn(Math, 'random').mockReturnValue(0);
+    const alert = jest.spyOn(Alert, 'alert');
+    const app = await renderApp('/puzzles');
+    expect(screen.getByText('1 to 5 minutes, or no timer')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Puzzle sprint' }));
+    expect(app.getPathname()).toBe('/sprint');
+    expect(screen.getByRole('button', { name: 'Sprint length: 3 min' })).toBeSelected();
+    await fireEvent.press(screen.getByRole('button', { name: 'Sprint length: 1 min' }));
+    expect(screen.getByRole('button', { name: 'Sprint length: 1 min' })).toBeSelected();
+    await fireEvent.press(screen.getByRole('button', { name: 'Start' }));
+    expect(screen.getByLabelText('1:00 left, 3 of 3 lives, 0 solved')).toBeOnTheScreen();
+
+    const first = pickPuzzle(0, [], () => 0);
+    await solve(first);
+    expect(screen.getByText('Solved!')).toBeOnTheScreen();
+    expect(screen.getByText('1 solved')).toBeOnTheScreen();
+    await wait(400);
+
+    const second = puzzleById[pickPuzzle(1, [first], () => 0)];
+    expect(
+      screen.getByText(`${readPosition(second.fen).turn === 'w' ? 'White' : 'Black'} to move.`),
+    ).toBeOnTheScreen();
+    const wrong = legalMoves(second.fen).find(
+      (candidate) => !checkPuzzleMove(second, 0, candidate.uci).correct,
+    )!;
+    await move(wrong.uci);
+    expect(screen.getByText('Missed. The arrow shows the right move.')).toBeOnTheScreen();
+    expect(screen.getByLabelText(/, 2 of 3 lives, 1 solved$/)).toBeOnTheScreen();
+
+    await act(() => router.back());
+    expect(alert).toHaveBeenCalledWith(
+      'Leave this sprint?',
+      "It won't be saved.",
+      expect.any(Array),
+    );
+    expect(app.getPathname()).toBe('/sprint');
+
+    await wait(60 * 1000);
+    expect(screen.getByText("Time's up!")).toBeOnTheScreen();
+    expect(screen.getByText('New best!')).toBeOnTheScreen();
+    expect(useProgressStore.getState().sprintBests).toEqual({ '1m': 1 });
+
+    await fireEvent.press(screen.getByRole('button', { name: 'See your misses (1)' }));
+    expect(screen.getByText('Miss 1 of 1')).toBeOnTheScreen();
+    expect(screen.getByText(second.goal)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Back to result' }));
+    expect(screen.getByText("Time's up!")).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    expect(app.getPathname()).toBe('/puzzles');
+    expect(screen.getByText('Best: 1 · 1 min')).toBeOnTheScreen();
+    // The Start card opens on the length picked last time.
+    await fireEvent.press(screen.getByRole('button', { name: 'Puzzle sprint' }));
+    expect(screen.getByRole('button', { name: 'Sprint length: 1 min' })).toBeSelected();
+    expect(screen.getByText('Best: 1')).toBeOnTheScreen();
+  });
+
+  it('runs with no timer until the third miss', async () => {
+    jest.spyOn(Math, 'random').mockReturnValue(0);
+    await renderApp('/sprint');
+    await fireEvent.press(screen.getByRole('button', { name: 'Sprint length: No timer' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Start' }));
+    expect(screen.getByLabelText('No timer, 3 of 3 lives, 0 solved')).toBeOnTheScreen();
+    await wait(10 * 60 * 1000);
+    expect(screen.getByLabelText('No timer, 3 of 3 lives, 0 solved')).toBeOnTheScreen();
+
+    const used: string[] = [];
+    for (let miss = 0; miss < 3; miss++) {
+      const puzzle = puzzleById[pickPuzzle(used.length, used, () => 0)];
+      used.push(puzzle.id);
+      const wrong = legalMoves(puzzle.fen).find(
+        (candidate) => !checkPuzzleMove(puzzle, 0, candidate.uci).correct,
+      )!;
+      await move(wrong.uci);
+      await wait(1000);
+    }
+    expect(screen.getByText('Out of lives')).toBeOnTheScreen();
+    expect(screen.getByText('Best: 0 · No timer')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'See your misses (3)' })).toBeOnTheScreen();
+    expect(useProgressStore.getState().sprintBests).toEqual({ untimed: 0 });
+  });
 });

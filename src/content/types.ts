@@ -204,3 +204,17 @@ export interface CourseSection {
   summary: string;
   units: CourseUnit[];
 }
+
+export type WonPositionGroup = 'queen' | 'rook' | 'piece';
+
+/** A position the player is already winning, to finish against the strongest computer. */
+export interface WonPosition {
+  id: string;
+  group: WonPositionGroup;
+  title: string;
+  /** The player is the side to move. */
+  fen: string;
+  tip: string;
+  /** Stockfish's score for the player: centipawns, or a forced mate as 100000 minus its length. */
+  verification: { engine: string; depth: number; checkedAt: string; scoreCp: number };
+}

@@ -9,6 +9,7 @@ import { ThemedText } from '@/components/themed-text';
 import { EmptyState } from '@/components/illustrations';
 import { Pill, ProgressBar, Segmented } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
+import { useCelebrations } from '@/hooks/use-celebrations';
 import { useHaptics } from '@/hooks/use-haptics';
 import { useElevation, useTheme } from '@/hooks/use-theme';
 import { useProgressStore } from '@/progress/store';
@@ -27,6 +28,7 @@ export default function VisionScreen() {
   const [wrong, setWrong] = useState<Square | null>(null);
   const roundRef = useRef<Round | null>(null);
   const startedAt = round?.startedAt;
+  useCelebrations(finished !== null);
   useEffect(() => {
     roundRef.current = round;
   }, [round]);

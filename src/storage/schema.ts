@@ -6,6 +6,11 @@ import { restartCourseRun } from '@/course/path';
 import { lessonTarget, restartLesson } from '@/learning/lesson';
 import { PUZZLE_LEVELS, SKILL_THEMES } from '@/content/types';
 import { ROUTE_FORKS } from '@/daily-route/route';
+import { knownEarned } from '@/milestones/milestones';
+import { KEPT_GAMES } from '@/play/records';
+import { KEPT_POSITION_WINS } from '@/play/position-wins';
+import { bestScore, KEPT_SPRINTS } from '@/sprint/records';
+import { DEFAULT_SPRINT_MODE, SPRINT_LIVES, SPRINT_MODES } from '@/sprint/sprint';
 import {
   defaultSettings,
   emptyCourseProgress,
@@ -214,6 +219,86 @@ function routeRuns(value: unknown) {
     )
   );
 }
+const GAME_OUTCOMES = ['win', 'loss', 'draw'];
+const GAME_ENDS = ['checkmate', 'stalemate', 'material', 'fifty', 'repetition', 'resigned'];
+function gameResults(value: unknown) {
+  return (
+    Array.isArray(value) &&
+    value.length <= KEPT_GAMES &&
+    value.every(
+      (game: unknown) =>
+        record(game) &&
+        typeof game.id === 'string' &&
+        puzzleLevel(game.strength) &&
+        (game.playerColor === 'w' || game.playerColor === 'b') &&
+        GAME_OUTCOMES.includes(String(game.outcome)) &&
+        GAME_ENDS.includes(String(game.reason)) &&
+        integer(game.playerMoves, 10_000) &&
+        integer(game.undos, 10_000) &&
+        validDate(game.dateKey) &&
+        typeof game.finishedAt === 'string' &&
+        Number.isFinite(Date.parse(game.finishedAt)),
+    )
+  );
+}
+const SPRINT_ENDS = ['time', 'mistakes', 'all-solved'];
+function sprintMode(value: unknown) {
+  return SPRINT_MODES.some((option) => option.mode === value);
+}
+function sprintBests(value: unknown) {
+  return (
+    record(value) &&
+    Object.entries(value).every(([mode, best]) => sprintMode(mode) && integer(best, 100_000))
+  );
+}
+function sprintRuns(value: unknown) {
+  return (
+    Array.isArray(value) &&
+    value.length <= KEPT_SPRINTS &&
+    value.every(
+      (run: unknown) =>
+        record(run) &&
+        typeof run.id === 'string' &&
+        // Runs saved before there were modes have none.
+        (run.mode === undefined || sprintMode(run.mode)) &&
+        integer(run.score, 10_000) &&
+        integer(run.mistakes, SPRINT_LIVES) &&
+        SPRINT_ENDS.includes(String(run.endReason)) &&
+        validDate(run.dateKey) &&
+        typeof run.finishedAt === 'string' &&
+        Number.isFinite(Date.parse(run.finishedAt)),
+    )
+  );
+}
+function positionWins(value: unknown) {
+  return (
+    Array.isArray(value) &&
+    value.length <= KEPT_POSITION_WINS &&
+    value.every(
+      (win: unknown) =>
+        record(win) &&
+        typeof win.id === 'string' &&
+        typeof win.positionId === 'string' &&
+        validDate(win.dateKey) &&
+        typeof win.finishedAt === 'string' &&
+        Number.isFinite(Date.parse(win.finishedAt)),
+    )
+  );
+}
+// Checked loosely, so a save never fails over a milestone since removed; decoding drops those.
+function earnedMilestones(value: unknown) {
+  return (
+    Array.isArray(value) &&
+    value.length <= 1_000 &&
+    value.every(
+      (item: unknown) =>
+        record(item) &&
+        typeof item.milestoneId === 'string' &&
+        integer(item.tier, 100) &&
+        validDate(item.dateKey),
+    )
+  );
+}
 function courseProgress(value: unknown) {
   if (!record(value) || !Array.isArray(value.results)) return false;
   // Results for lessons removed from the course are kept but ignored by the path.
@@ -243,7 +328,17 @@ function settings(value: unknown) {
     ['system', 'light', 'dark'].includes(String(value.appearance)) &&
     typeof value.haptics === 'boolean' &&
     (value.sounds === undefined || typeof value.sounds === 'boolean') &&
-    (value.pieceSet === undefined || PIECE_SETS.some((set) => set === value.pieceSet))
+    (value.pieceSet === undefined || PIECE_SETS.some((set) => set === value.pieceSet)) &&
+    (value.reminder === undefined || reminder(value.reminder)) &&
+    (value.coach === undefined || typeof value.coach === 'boolean')
+  );
+}
+function reminder(value: unknown) {
+  return (
+    record(value) &&
+    typeof value.enabled === 'boolean' &&
+    integer(value.hour, 23) &&
+    integer(value.minute, 59)
   );
 }
 function routeState(value: unknown) {
@@ -275,6 +370,16 @@ export function validProgress(value: unknown): value is SavedProgress {
   if (value.visionScores !== undefined && !visionScores(value.visionScores)) return false;
   if (value.routeRuns !== undefined && !routeRuns(value.routeRuns)) return false;
   if (value.courseProgress !== undefined && !courseProgress(value.courseProgress)) return false;
+  if (value.gameResults !== undefined && !gameResults(value.gameResults)) return false;
+  if (value.sprintRuns !== undefined && !sprintRuns(value.sprintRuns)) return false;
+  if (value.positionWins !== undefined && !positionWins(value.positionWins)) return false;
+  if (value.earnedMilestones !== undefined && !earnedMilestones(value.earnedMilestones))
+    return false;
+  const legacy = value as { sprintBest?: unknown };
+  if (legacy.sprintBest !== undefined && legacy.sprintBest !== null && !integer(legacy.sprintBest))
+    return false;
+  if (value.sprintBests !== undefined && !sprintBests(value.sprintBests)) return false;
+  if (value.sprintMode !== undefined && !sprintMode(value.sprintMode)) return false;
   if (value.settings !== undefined && !settings(value.settings)) return false;
   if (
     value.streakShownOn !== undefined &&
@@ -411,7 +516,15 @@ export function decodeProgress(raw: string) {
   const envelope: unknown = JSON.parse(raw);
   if (!record(envelope) || envelope.version !== 1 || !validProgress(envelope.state))
     throw new Error('Invalid saved progress');
-  const { state } = envelope;
+  // Saves from before sprint modes kept one best, which was always for 3 minutes.
+  const { sprintBest: legacyBest, ...state } = envelope.state as SavedProgress & {
+    sprintBest?: number | null;
+  };
+  const runs = (state.sprintRuns ?? []).map((run) => ({
+    ...run,
+    mode: run.mode ?? DEFAULT_SPRINT_MODE,
+  }));
+  const legacyThreeMinute = legacyBest ?? bestScore(runs, DEFAULT_SPRINT_MODE);
   const skill = state.currentSession?.skill;
   // Skill rounds saved before levels were recorded were played at the saved level.
   const saved = state.currentSession && {
@@ -436,6 +549,15 @@ export function decodeProgress(raw: string) {
       visionScores: state.visionScores ?? emptyVisionScores(),
       routeRuns: state.routeRuns ?? [],
       courseProgress: courseProgressFor(state.courseProgress),
+      gameResults: state.gameResults ?? [],
+      sprintRuns: runs,
+      sprintBests:
+        state.sprintBests ??
+        (legacyThreeMinute === null ? {} : { [DEFAULT_SPRINT_MODE]: legacyThreeMinute }),
+      sprintMode: state.sprintMode ?? DEFAULT_SPRINT_MODE,
+      positionWins: state.positionWins ?? [],
+      // Saves from before milestones earn theirs quietly at the next launch.
+      earnedMilestones: knownEarned(state.earnedMilestones ?? []),
       settings: { ...defaultSettings(), ...state.settings },
       streakShownOn: state.streakShownOn ?? null,
     },

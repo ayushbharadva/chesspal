@@ -9,10 +9,10 @@ Android first, offline, no account, no backend. Current scope: [docs/MVP.md](doc
 - Run `npm run check` (typecheck, lint, format, tests) before declaring any task done.
 - Simple beats clever. Don't add a library without a clear reason; record the reason in the commit or a decision record.
 - Chess correctness is non-negotiable:
-  - Never implement chess rules by hand. Only `src/chess` may import chess.js.
+  - Never implement chess rules by hand. Only `src/chess` may import chess.js, and only `src/chess/engine.ts` may import js-chess-engine; every engine move is checked against chess.js.
   - Never claim a move is correct without validation. Answers come from the engine-verified content pipeline, never from UI code or guesses.
 - Challenge content lives in data files, never inside components.
-- Keep layers separate: screens (`src/app`) → pure TypeScript logic (`workout`, `skills`, `learning`, `vision`, `daily-route`) and the progress store → chess domain → content → storage.
+- Keep layers separate: screens (`src/app`) → pure TypeScript logic (`workout`, `skills`, `learning`, `vision`, `daily-route`, `play`) and the progress store → chess domain → content → storage.
 - MVP non-goals: backend, accounts, analytics SDKs, multiplayer, social features, payments.
 - Write tests for logic (chess, streak, workout selection, persistence). Tests live in `__tests__/` folders named `*.test.ts(x)`, never inside `src/app`.
 - React Native Testing Library v14 is async: `await render(...)`, `await fireEvent.press(...)`. For navigation tests see `src/__tests__/navigation.test.tsx`.

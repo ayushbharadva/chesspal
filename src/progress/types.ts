@@ -1,5 +1,10 @@
 import { type CourseResult } from '@/course/path';
 import { type RouteRun } from '@/daily-route/route';
+import { type GameRecord } from '@/play/records';
+import { type EarnedMilestone } from '@/milestones/milestones';
+import { type PositionWin } from '@/play/position-wins';
+import { type SprintRecord } from '@/sprint/records';
+import { DEFAULT_SPRINT_MODE, type SprintMode } from '@/sprint/sprint';
 import { type PuzzleLevel, type SkillTheme } from '@/content/types';
 import { type Rung, type SkillProgressByLevel } from '@/skills/ladder';
 import { emptyVisionScores, type VisionScores } from '@/vision/coordinates';
@@ -108,14 +113,30 @@ export type Appearance = 'system' | 'light' | 'dark';
 /** Piece designs the player can choose in Settings; the artwork is in src/components/board. */
 export const PIECE_SETS = ['classic', 'modern', 'wood'] as const;
 export type PieceSetId = (typeof PIECE_SETS)[number];
+/** A once-a-day nudge at the player's local time, sent only on days without practice. */
+export interface ReminderSetting {
+  enabled: boolean;
+  hour: number;
+  minute: number;
+}
 export interface Settings {
   appearance: Appearance;
   haptics: boolean;
   sounds: boolean;
   pieceSet: PieceSetId;
+  reminder: ReminderSetting;
+  /** Warns about a big mistake in a game before the computer replies. */
+  coach: boolean;
 }
 export function defaultSettings(): Settings {
-  return { appearance: 'system', haptics: true, sounds: true, pieceSet: 'classic' };
+  return {
+    appearance: 'system',
+    haptics: true,
+    sounds: true,
+    pieceSet: 'classic',
+    reminder: { enabled: false, hour: 19, minute: 0 },
+    coach: true,
+  };
 }
 
 export interface SavedProgress {
@@ -132,6 +153,18 @@ export interface SavedProgress {
   visionScores: VisionScores;
   routeRuns: RouteRun[];
   courseProgress: CourseProgress;
+  /** Finished games against the computer; a game in progress is never saved. */
+  gameResults: GameRecord[];
+  /** Finished puzzle sprints; a sprint in progress is never saved. */
+  sprintRuns: SprintRecord[];
+  /** The highest sprint score ever in each mode, kept even after its run is dropped. */
+  sprintBests: Partial<Record<SprintMode, number>>;
+  /** The sprint length last picked, so the Start card opens on it. */
+  sprintMode: SprintMode;
+  /** Won positions finished with checkmate; tries that fell short are not saved. */
+  positionWins: PositionWin[];
+  /** Milestone tiers earned, each kept for good once reached. */
+  earnedMilestones: EarnedMilestone[];
   settings: Settings;
   /** The last day the streak screen was shown, so it opens once a day. */
   streakShownOn: string | null;
@@ -150,6 +183,12 @@ export function emptyProgress(): SavedProgress {
     visionScores: emptyVisionScores(),
     routeRuns: [],
     courseProgress: emptyCourseProgress(),
+    gameResults: [],
+    sprintRuns: [],
+    sprintBests: {},
+    sprintMode: DEFAULT_SPRINT_MODE,
+    positionWins: [],
+    earnedMilestones: [],
     settings: defaultSettings(),
     streakShownOn: null,
   };

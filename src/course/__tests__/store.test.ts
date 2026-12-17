@@ -34,7 +34,7 @@ it('saves stars after the last step, unlocks the next lesson and counts the day'
   state().closeCourse();
   expect(state().courseProgress.current).toBeNull();
   expect(state().startCourse(second.id)).toBe(true);
-  expect(practiceDates([], [], results)).toEqual([results[0].dateKey]);
+  expect(practiceDates({ courseResults: results })).toEqual([results[0].dateKey]);
 });
 
 it('lowers stars with slips and keeps a replay from lowering the best', () => {

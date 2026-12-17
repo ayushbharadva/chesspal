@@ -18,11 +18,13 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { courseLessons } from '@/content/course';
 import { bestStars, starTotals } from '@/course/path';
+import { tally } from '@/play/records';
 import { practiceDates } from '@/progress/activity';
 import { useProgressStore } from '@/progress/store';
 import { availableRungs, skillMastered } from '@/skills/ladder';
 import { strengthsAndWeaknesses, themeStats } from '@/skills/themes';
 import { activityStreak, bestActivityStreak } from '@/utils/date-key';
+import { TOTAL_TIERS } from '@/milestones/milestones';
 import { bestScore } from '@/vision/coordinates';
 import { useLocalDate } from '@/hooks/use-local-date';
 
@@ -39,7 +41,18 @@ export default function ProgressScreen() {
   );
   const independent = attempts.filter((attempt) => attempt.independent).length;
   const learned = guides.filter((guide) => guideProgress[guide.id]?.completedAt).length;
-  const days = practiceDates(completions, learning, courseResults);
+  const gameResults = useProgressStore((state) => state.gameResults);
+  const sprintRuns = useProgressStore((state) => state.sprintRuns);
+  const positionWins = useProgressStore((state) => state.positionWins);
+  const days = practiceDates({
+    completions,
+    lessons: learning,
+    courseResults,
+    gameResults,
+    sprintRuns,
+    positionWins,
+  });
+  const games = tally(gameResults);
   const currentStreak = activityStreak(days, today);
   const bestStreak = bestActivityStreak(days);
   const dayCount = (count: number) => `${count} ${count === 1 ? 'day' : 'days'}`;
@@ -66,6 +79,7 @@ export default function ProgressScreen() {
     skillMastered(skillProgress[level ?? 1]?.[theme], availableRungs(theme, level ?? 1)),
   ).length;
   const bestVision = bestScore(visionScores);
+  const earnedMilestones = useProgressStore((state) => state.earnedMilestones.length);
   const routeRuns = useProgressStore((state) => state.routeRuns);
   const routeBest = bestRun(routeRuns);
   const fromMemory = learning.filter(
@@ -87,6 +101,12 @@ export default function ProgressScreen() {
       <Card>
         <ActivityBar />
       </Card>
+      <ListRow
+        icon="trophy"
+        title="Milestones"
+        detail={`${earnedMilestones} of ${TOTAL_TIERS} earned`}
+        onPress={() => router.push('/milestones')}
+      />
 
       <SectionTitle>Learn</SectionTitle>
       <Card>
@@ -126,6 +146,15 @@ export default function ProgressScreen() {
           <Stat label="Puzzles played" value={String(attempts.length)} />
           <Stat label="Solved without help" value={String(independent)} />
           <Stat label="Solved with help" value={String(attempts.length - independent)} last />
+        </View>
+      </Card>
+
+      <SectionTitle>Games</SectionTitle>
+      <Card>
+        <View style={styles.list}>
+          <Stat label="Wins" value={String(games.wins)} />
+          <Stat label="Losses" value={String(games.losses)} />
+          <Stat label="Draws" value={String(games.draws)} last />
         </View>
       </Card>
 

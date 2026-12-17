@@ -23,7 +23,7 @@ it('includes guided lessons and exercises and counts a mixed practice day only o
     { ...lesson('2026-10-27'), kind: 'transfer' },
     lesson('2026-10-27'),
   ];
-  const dates = practiceDates(completions, lessons);
+  const dates = practiceDates({ completions, lessons });
   expect(dates).toEqual(['2026-10-25', '2026-10-26', '2026-10-27']);
   expect(activityStreak(dates, '2026-10-27')).toBe(3);
   expect(bestActivityStreak(dates)).toBe(3);
@@ -31,7 +31,7 @@ it('includes guided lessons and exercises and counts a mixed practice day only o
   expect(lessons).toHaveLength(3);
 });
 it('preserves workout-only history and has no activity until something is completed', () => {
-  expect(practiceDates([], [])).toEqual([]);
-  expect(practiceDates([workout('2026-10-26')], [])).toEqual(['2026-10-26']);
-  expect(practiceDates([], [lesson('2026-10-27')])).toEqual(['2026-10-27']);
+  expect(practiceDates({})).toEqual([]);
+  expect(practiceDates({ completions: [workout('2026-10-26')] })).toEqual(['2026-10-26']);
+  expect(practiceDates({ lessons: [lesson('2026-10-27')] })).toEqual(['2026-10-27']);
 });

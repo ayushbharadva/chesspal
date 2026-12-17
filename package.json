@@ -1,11 +1,12 @@
 {
   "name": "chesspal",
   "main": "expo-router/entry",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "dependencies": {
     "@expo-google-fonts/fraunces": "^0.4.1",
     "@expo-google-fonts/inter": "^0.4.2",
     "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-native-community/datetimepicker": "9.1.0",
     "chess.js": "^1.4.0",
     "expo": "~57.0.31",
     "expo-asset": "~57.0.20",
@@ -14,10 +15,12 @@
     "expo-font": "~57.0.4",
     "expo-haptics": "~57.0.3",
     "expo-linking": "~57.0.13",
+    "expo-notifications": "~57.0.23",
     "expo-router": "~57.0.29",
     "expo-splash-screen": "~57.0.10",
     "expo-status-bar": "~57.0.1",
     "expo-system-ui": "~57.0.4",
+    "js-chess-engine": "^2.4.6",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-native": "0.86.3",
@@ -61,11 +64,13 @@
     "content:verify": "tsx scripts/content/build-puzzles.ts",
     "content:verify-openings": "tsx scripts/content/verify-opening-practice.ts --check",
     "content:verify-course": "tsx scripts/content/verify-course.ts",
+    "content:verify-won-positions": "tsx scripts/content/verify-won-positions.ts",
     "sounds:build": "tsx scripts/sounds/generate-sounds.ts",
     "pieces:build": "tsx scripts/pieces/build-piece-sets.ts",
     "research:analyze": "node scripts/research/analyze-app.mjs",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm test",
-    "content:refutations": "tsx scripts/content/build-refutations.ts"
+    "content:refutations": "tsx scripts/content/build-refutations.ts",
+    "play:tune": "tsx scripts/play/tune-strengths.ts"
   },
   "jest": {
     "preset": "jest-expo",

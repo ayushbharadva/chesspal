@@ -8,6 +8,13 @@ import { bestStars, lessonStatus, restartCourseRun, starsForSlips } from '@/cour
 import { recordRun, routeScore } from '@/daily-route/route';
 import { type PuzzleLevel, type SkillTheme } from '@/content/types';
 import { branchForGuide } from '@/content/lessons';
+import { milestoneValues } from '@/milestones/measure';
+import { type EarnedMilestone, newlyEarned } from '@/milestones/milestones';
+import { type PlayGame } from '@/play/game';
+import { addRecord, recordFor } from '@/play/records';
+import { addPositionWin, positionWinFor } from '@/play/position-wins';
+import { addSprintRecord, sprintRecordFor } from '@/sprint/records';
+import { type SprintMode, type SprintRun } from '@/sprint/sprint';
 import {
   answerLesson,
   beginLesson,
@@ -71,6 +78,10 @@ interface ProgressStore extends SavedProgress {
   chooseRoute: (steep: boolean) => void;
   updateSettings: (patch: Partial<Settings>) => void;
   recordVision: (side: ChessColor, score: number) => void;
+  /** Saves a finished game once; a game still going is ignored. */
+  recordGame: (game: PlayGame) => void;
+  recordSprint: (run: SprintRun) => void;
+  setSprintMode: (mode: SprintMode) => void;
   answer: (move: string) => void;
   hint: () => void;
   reveal: () => void;
@@ -100,6 +111,8 @@ interface ProgressStore extends SavedProgress {
   /** Leaving a Learn lesson part-way: it starts again from step 1. */
   leaveCourse: () => void;
   markStreakShown: (day: string) => void;
+  /** Saves every milestone tier now reached and returns the ones that are new. */
+  awardMilestones: (today: string) => EarnedMilestone[];
 }
 
 export const useProgressStore = create<ProgressStore>()(
@@ -185,6 +198,28 @@ export const useProgressStore = create<ProgressStore>()(
       },
       recordVision(side, score) {
         set({ visionScores: recordScore(get().visionScores, side, score) });
+      },
+      recordGame(game) {
+        if (!game.result) return;
+        // A won position is practice, not a game: only a win is kept, apart from the game record.
+        if (game.positionId) {
+          const win = positionWinFor(game);
+          if (win) set({ positionWins: addPositionWin(get().positionWins, win) });
+        } else set({ gameResults: addRecord(get().gameResults, recordFor(game)) });
+      },
+      recordSprint(run) {
+        if (run.phase !== 'over') return;
+        const { sprintRuns, sprintBests } = get();
+        set({
+          sprintRuns: addSprintRecord(sprintRuns, sprintRecordFor(run)),
+          sprintBests: {
+            ...sprintBests,
+            [run.mode]: Math.max(sprintBests[run.mode] ?? 0, run.solved),
+          },
+        });
+      },
+      setSprintMode(mode) {
+        set({ sprintMode: mode });
       },
       answer(move) {
         const session = get().currentSession;
@@ -488,6 +523,12 @@ export const useProgressStore = create<ProgressStore>()(
       markStreakShown(day) {
         set({ streakShownOn: day });
       },
+      awardMilestones(today) {
+        const state = get();
+        const earned = newlyEarned(milestoneValues(state), state.earnedMilestones, today);
+        if (earned.length) set({ earnedMilestones: [...state.earnedMilestones, ...earned] });
+        return earned;
+      },
     }),
     {
       name: PROGRESS_KEY,
@@ -505,6 +546,12 @@ export const useProgressStore = create<ProgressStore>()(
         visionScores,
         routeRuns,
         courseProgress,
+        gameResults,
+        sprintRuns,
+        sprintBests,
+        sprintMode,
+        positionWins,
+        earnedMilestones,
         settings,
         streakShownOn,
       }) => ({
@@ -519,6 +566,12 @@ export const useProgressStore = create<ProgressStore>()(
         visionScores,
         routeRuns,
         courseProgress,
+        gameResults,
+        sprintRuns,
+        sprintBests,
+        sprintMode,
+        positionWins,
+        earnedMilestones,
         settings,
         streakShownOn,
       }),

@@ -1,7 +1,6 @@
-import { legalMoves, playMove, readPosition, withTurn, type Square } from '@/chess';
+import { legalMoves, PIECE_VALUES, playMove, readPosition, withTurn, type Square } from '@/chess';
 
 const CENTER = ['d4', 'e4', 'd5', 'e5'];
-const PIECE_VALUES: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
 function distance(from: string, to: string) {
   return Math.max(

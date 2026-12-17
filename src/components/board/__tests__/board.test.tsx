@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { processColor } from 'react-native';
 import { INITIAL_POSITION, playMove, positionAfter } from '@/chess';
 import { Board, dropSquare } from '@/components/board/board';
+import { Colors } from '@/constants/theme';
 import { playSound } from '@/sounds/play-sound';
 
 jest.mock('@/sounds/play-sound', () => ({ playSound: jest.fn() }));
@@ -86,4 +88,16 @@ describe('move sounds', () => {
     await view.rerender(<Board fen={INITIAL_POSITION} />);
     expect(sound).not.toHaveBeenCalled();
   });
+});
+
+it('draws arrows green, or red for a move that hurt the player', async () => {
+  const arrowColor = () =>
+    screen.container.queryAll((node) => node.type === 'RNSVGLine')[0]?.props.stroke?.payload;
+  const { rerender } = await render(<Board fen={INITIAL_POSITION} arrows={[['e2', 'e4']]} />);
+  // The arrow appears once the board has measured its size.
+  const measured = screen.container.queryAll((node) => typeof node.props.onLayout === 'function');
+  await fireEvent(measured[0], 'layout', { nativeEvent: { layout: { width: 320, height: 320 } } });
+  expect(arrowColor()).toBe(processColor(Colors.light.boardArrow));
+  await rerender(<Board fen={INITIAL_POSITION} arrows={[['e2', 'e4']]} arrowTone="wrong" />);
+  expect(arrowColor()).toBe(processColor(Colors.light.boardArrowWrong));
 });
