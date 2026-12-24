@@ -4,7 +4,9 @@
 
 Offline chess practice and opening guides for beginners who already know the rules. Formerly Rookie Reps ([why the name changed](docs/decisions/0002-chesspal-name.md)).
 
-**Status (November 2026):** the features below are built and covered by automated tests, and local iOS builds run on an iPhone. Not yet done: the Android device checklist ([checklist](docs/DEVICE-TESTING.md)), a signed build and the Google Play release.
+**[Get ChessPal on Google Play](https://play.google.com/store/apps/details?id=com.ayushbharadva.chess)** (Android)
+
+**Status (December 2026):** live on Google Play. The features below are built and covered by automated tests. There is no iOS release yet, though local iOS builds run on an iPhone. Android device checks are listed in the [checklist](docs/DEVICE-TESTING.md).
 
 ## MVP
 
